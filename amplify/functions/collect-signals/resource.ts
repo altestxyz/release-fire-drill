@@ -8,7 +8,7 @@ export const collectSignals = defineFunction({
   timeoutSeconds: 30,
   environment: {
     SHOP_REPO: 'altestxyz/fire-drill-demo-shop',
-    BASE_REF: 'v4.1.0',
+    BASE_REF: 'release-4.1',
     HEAD_REF: 'main',
     FEATURE: 'refunds',
     RUNBOOK_PATH: 'runbooks/checkout.md',
