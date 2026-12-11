@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChainLink, DrillReport } from './engine';
+import { authFetch, useJudge } from './auth';
 
 interface DrillView {
   drill: {
@@ -19,6 +20,7 @@ interface ReportRow { id: string; finishedAt: string; verdict: string }
 export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; services?: string[] } }) {
   const [view, setView] = useState<DrillView>({ drill: null });
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const { canAct } = useJudge();
   const loadReports = useCallback(async () => {
     const r = await fetch('/api/reports', { cache: 'no-store' }).catch(() => null);
     if (r?.ok) setReports((await r.json()).reports ?? []);
@@ -41,10 +43,10 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
 
   const start = async (alarmMuted: boolean) => {
     setError(null);
-    const r = await fetch('/api/drill/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alarmMuted }) });
+    const r = await authFetch('/api/drill/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ alarmMuted }) });
     if (r.ok) setView(await r.json()); else setError((await r.json().catch(() => ({ error: 'Could not start' }))).error);
   };
-  const stop = async () => { await fetch('/api/drill/stop', { method: 'POST' }); setView({ drill: null }); };
+  const stop = async () => { await authFetch('/api/drill/stop', { method: 'POST' }); setView({ drill: null }); };
 
   const running = view.drill && !view.done;
   const elapsed = view.drill ? Math.round(((view.drill.finishedAt ? new Date(view.drill.finishedAt) : new Date()).getTime() - new Date(view.drill.startedAt).getTime()) / 1000) : 0;
@@ -54,8 +56,9 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
       <h2>2 a.m. fire drill: the refunds feature starts failing</h2>
       <p className="rule-note">Breaks a practice copy of checkout 4.2, then times every link a real incident would pass through. The on-call page goes to your Slack channel.</p>
       <div className="actions">
-        <button disabled={Boolean(running)} onClick={() => void start(false)}>Run fire drill</button>
-        <button disabled={Boolean(running)} onClick={() => void start(true)}>Run with the refunds alarm muted</button>
+        <button disabled={Boolean(running) || !canAct} onClick={() => void start(false)}>Run fire drill</button>
+        <button disabled={Boolean(running) || !canAct} onClick={() => void start(true)}>Run with the refunds alarm muted</button>
+        {!canAct && <span className="rule-note">Judges: sign in at the top to run a drill.</span>}
         {view.drill && <button onClick={() => void stop()}>Clear drill</button>}
       </div>
       {aws?.services && aws.services.length > 0 && (

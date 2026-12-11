@@ -6,6 +6,8 @@ import {
 import './App.css';
 import { useLive } from './live';
 import { LiveDrill } from './Drill';
+import { JudgeSignIn } from './JudgeSignIn';
+import { authFetch } from './auth';
 
 const GROUPS: { id: SignalGroup; title: string }[] = [
   { id: 'health', title: 'Is production healthy right now?' },
@@ -66,6 +68,7 @@ export default function App() {
       <header className={`verdict v-${result.verdict}`}>
         <div className="meta">
           <span className="demo-badge">Demo team · no sign-up</span>{' '}
+          {live.online && <JudgeSignIn />}{' '}
           <span className="demo-badge">{live.online ? `Live${live.room?.fetchedAt ? ` · GitHub read ${new Date(live.room.fetchedAt).toLocaleTimeString()}` : ''}${live.room?.stale ? ' (stale)' : ''}` : 'Offline demo data'}</span>
           <h1>Checkout release 4.2 <small>adds refunds</small></h1>
           <p>{fmt(DEMO_NOW, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} Pacific</p>
@@ -96,7 +99,7 @@ export default function App() {
         <div className="actions">
           <button onClick={() => setTestsRerun(true)} disabled={testsRerun}>{testsRerun ? 'Tests rerun on this commit' : 'Rerun end-to-end tests on this commit'}</button>
           <button onClick={() => setRunbookFixed(!runbookFixed)}>{runbookFixed ? 'Undo runbook fix' : 'Add refunds to the runbook'}</button>
-          {live.online && <button onClick={() => { void fetch('/api/slack/post', { method: 'POST' }); }}>Post to Slack</button>}
+          {live.online && <button onClick={() => { void authFetch('/api/slack/post', { method: 'POST' }); }}>Post to Slack</button>}
           {live.online && <button onClick={() => { void live.resetDemo(); setTestsRerun(false); setRunbookFixed(false); setAlarmMuted(false); }}>Reset demo</button>}
           <button onClick={() => setAlarmMuted(!alarmMuted)}>{alarmMuted ? 'Unmute the refunds alarm' : 'Mute the refunds alarm'}</button>
         </div>

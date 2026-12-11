@@ -96,3 +96,21 @@ describe('verdict-change alerts', () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe('judge sign-in (Cognito)', () => {
+  const auth = { region: 'us-east-2', userPoolId: 'us-east-2_x', clientId: 'c', verify: async (t: string) => (t === 'good' ? 'judge' : null) };
+  it('reading is open; changing state needs a valid token', async () => {
+    const { app } = setup({ auth });
+    expect((await app.request('/api/room')).status).toBe(200);
+    expect(await json(await app.request('/api/auth-config'))).toEqual({ required: true, region: 'us-east-2', clientId: 'c' });
+    const post = (token?: string) => app.request('/api/reset-demo', { method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {} });
+    expect((await post()).status).toBe(401);
+    expect((await post('bad')).status).toBe(401);
+    expect((await post('good')).status).toBe(200);
+  });
+  it('is off without Cognito settings', async () => {
+    const { app } = setup();
+    expect(await json(await app.request('/api/auth-config'))).toEqual({ required: false });
+    expect((await app.request('/api/reset-demo', { method: 'POST' })).status).toBe(200);
+  });
+});

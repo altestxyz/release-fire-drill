@@ -8,6 +8,7 @@ import { ownerFromAction, pageAckFromAction, pageMessage, verdictMessage, verify
 import { reportHtml } from './report';
 import { applyAlarmReading, chainFor, newDrill, tick, type DrillState } from './drill';
 import { consoleUrls, type AwsOps } from './aws';
+import { PROTECTED, type AuthConfig } from './auth';
 import { drillEvent, isSnsUrl, verifySns, type SnsEnvelope } from './sns';
 import { alarmSignal, type AlarmPort, type AlarmReading } from './cloudwatch';
 
@@ -29,6 +30,8 @@ export interface Deps {
   aws?: AwsOps;
   /** Checks an SNS message's AWS signature (injectable for tests). */
   verifySns?: (m: SnsEnvelope) => Promise<boolean>;
+  /** Cognito judge sign-in; when set, state-changing buttons need a valid token. */
+  auth?: AuthConfig | null;
   /** Visits an SNS subscription confirmation link. */
   confirmSns?: (url: string) => Promise<void>;
   slack?: { webhookUrl?: string; signingSecret?: string; appUrl?: string; post?: (url: string, body: unknown) => Promise<void> };
@@ -97,7 +100,17 @@ export function makeApp(deps: Deps) {
     return { roomId: ROOM_ID, signals, verdict: decide(signals), signoffs: signedIn, fetchedAt: live.fetchedAt, stale: live.stale };
   }
 
+  // Judges sign in with Cognito before changing shared state. Slack and SNS have their own signatures.
+  app.use('/api/*', async (c, next) => {
+    if (!deps.auth || c.req.method !== 'POST' || !PROTECTED.includes(c.req.path)) return next();
+    const token = c.req.header('authorization')?.replace(/^Bearer\s+/i, '');
+    const user = token ? await deps.auth.verify(token) : null;
+    if (!user) return c.json({ error: 'Sign in as a judge to use this button.', signIn: true }, 401);
+    return next();
+  });
+
   app.get('/api/health', (c) => c.json({ ok: true }));
+  app.get('/api/auth-config', (c) => c.json(deps.auth ? { required: true, region: deps.auth.region, clientId: deps.auth.clientId } : { required: false }));
 
   /** Tell the alerts topic when the verdict changes. The last verdict is kept in the database so restarts and extra instances agree. */
   const VERDICT_KEY = `last-verdict:${ROOM_ID}`;

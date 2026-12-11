@@ -30,3 +30,8 @@ button { font: inherit; } .actions button, .window button { padding: 6px 12px; b
 .briefing { background: #eef3ff; border-radius: 10px; padding: 10px 14px; }
 .l-running { border-color: #d08a14; border-style: dashed; } .l-waiting { border-color: #8a91a0; border-style: dotted; color: #5b6475; }
 .link em { font-style: normal; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #5b6475; }
+
+.judge { display: inline-flex; gap: .4rem; align-items: center; font-size: .85rem; flex-wrap: wrap; }
+.judge input { font: inherit; padding: .2rem .4rem; }
+button.link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+.aws-line a, .past-drills a { color: inherit; }

@@ -1,3 +1,4 @@
+import { authFetch } from './auth';
 // Talks to the app's own /api server. Amplify Gen 3 has no realtime
 // subscriptions, so the page polls every few seconds; an owner's "I'm in" tap
 // shows on every open screen within about 3 seconds.
@@ -65,7 +66,7 @@ export function useLive(): Live {
   }, [room]);
 
   const post = useCallback(async (path: string, body?: unknown) => {
-    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+    const r = await authFetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
     if (r.ok) setRoom((await r.json()) as RoomState);
   }, []);
 
