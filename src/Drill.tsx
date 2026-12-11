@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChainLink, DrillReport } from './engine';
 import { authFetch, useJudge } from './auth';
+import { ClaudeRuns } from './ClaudeRuns';
 
 interface DrillView {
   drill: {
@@ -84,6 +85,9 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
             {view.drill.reportUrl && <a href={view.drill.reportUrl} target="_blank" rel="noreferrer">Drill report</a>}
           </p>
         </>
+      )}
+      {view.done && view.report?.firstBreak && (
+        <details className="claude-details"><summary>What the fix agent drafted (Claude)</summary><ClaudeRuns /></details>
       )}
       {reports.length > 0 && (
         <details className="past-drills">

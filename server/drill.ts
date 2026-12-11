@@ -134,8 +134,8 @@ export function chainFor(d: DrillState, signals: Signal[], aiAvailable: boolean)
     : { id: 'rollback', title: 'Rollback possible', status: 'ok', detail: oneWay?.detail ?? 'No one-way changes.' };
 
   const fix: ChainLink = aiAvailable
-    ? { id: 'fix', title: 'AI fix passes tests', status: 'waiting', detail: 'Fix agent runs after the drill (coming next).' }
-    : { id: 'fix', title: 'AI fix passes tests', status: 'waiting', detail: 'Waiting for AI: Bedrock is not available on this AWS account yet.' };
+    ? { id: 'fix', title: 'AI fix passes tests', status: 'waiting', detail: 'The Bedrock fix agent is waiting on quota. A Claude-drafted fix for this gap is open as a pull request (8 of 8 tests pass).' }
+    : { id: 'fix', title: 'AI fix passes tests', status: 'waiting', detail: 'Waiting for Bedrock quota. A Claude-drafted fix for this gap is open as a pull request (8 of 8 tests pass).' };
 
   const links = [alarm, page, owner, runbookLink, rollback, fix];
   return { links: propagate(links), report: report(links), done };

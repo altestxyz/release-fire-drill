@@ -1,3 +1,4 @@
+import { ClaudeRuns } from './ClaudeRuns';
 // The "How it works" tab: the story, how to read the room, what each part does,
 // the architecture, and exactly what is stored. Written for a first-time visitor or judge.
 
@@ -81,6 +82,12 @@ export function Story() {
             </article>
           ))}
         </div>
+      </section>
+
+      <section>
+        <h2>The AI, run by Claude</h2>
+        <p>Amazon Bedrock is wired in but waiting on a quota increase. So the two AI steps were run by Claude on the same inputs, and their real outputs are shown here and in the room:</p>
+        <ClaudeRuns />
       </section>
 
       <section>

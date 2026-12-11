@@ -7,6 +7,7 @@ import './App.css';
 import { useLive } from './live';
 import { LiveDrill } from './Drill';
 import { Story } from './Story';
+import { ClaudeRuns } from './ClaudeRuns';
 import { JudgeSignIn } from './JudgeSignIn';
 import { authFetch } from './auth';
 
@@ -107,6 +108,7 @@ export default function App() {
         {result.watch.length > 0 && (<><h3>Watch</h3><ul>{result.watch.map((r) => <li key={r}>{r}</li>)}</ul></>)}
         {live.briefing && <p className="briefing"><strong>{live.briefingSource === 'rules' ? 'Summary' : 'AI briefing'}:</strong> {live.briefing}</p>}
         <p className="rule-note">Fixed rules decide the verdict. AI only explains it, and any sentence without a receipt is removed.</p>
+        {live.briefingSource !== 'ai' && <details className="claude-details"><summary>See an AI briefing (Claude)</summary><ClaudeRuns compact /></details>}
       </section>
 
       <section className="rollcall">

@@ -54,3 +54,8 @@ button.link { background: none; border: none; padding: 0; color: inherit; text-d
 .arch-flow span { background: #fff4e0; border-radius: 4px; padding: 0 .3rem; }
 table.stored { border-collapse: collapse; width: 100%; }
 table.stored td, table.stored th { border-top: 1px solid #e3e3e3; padding: .4rem; text-align: left; vertical-align: top; }
+
+.claude-details { margin-top: .8rem; }
+.claude-details summary { cursor: pointer; font-weight: 600; }
+.claude-runs { border-left: 3px solid #c2410c; padding: .2rem 0 .2rem .9rem; margin-top: .5rem; }
+.claude-run h3 { font-size: .95rem; margin: .6rem 0 .2rem; }
