@@ -1,13 +1,14 @@
 // The /api routes. Fixed rules decide; Bedrock only writes the briefing.
 import { Hono } from 'hono';
 import { collectGitHub } from '../src/collectors/github';
+import { collectStatus } from '../src/collectors/status';
 import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
 import type { SignoffRow, Store } from './store';
 import { ownerFromAction, pageAckFromAction, pageMessage, verdictMessage, verifySlack } from './slack';
 import { chainFor, newDrill, tick } from './drill';
 
 export const ROOM_ID = 'demo-checkout-4-2';
-const GITHUB_SIGNALS = ['e2e', 'late-changes', 'owners-named', 'runbook', 'security', 'size', 'one-way'];
+const GITHUB_SIGNALS = ['e2e', 'late-changes', 'owners-named', 'runbook', 'security', 'size', 'one-way', 'rollback', 'recent-release', 'status-pages'];
 
 export interface Deps {
   store: Store;
@@ -213,12 +214,12 @@ export function makeApp(deps: Deps) {
 }
 
 export function githubCollector(token?: string) {
-  return () => collectGitHub({
+  return async () => [...await collectGitHub({
     repo: process.env.SHOP_REPO ?? 'altestxyz/fire-drill-demo-shop',
     baseRef: process.env.SHOP_BASE_REF ?? 'stable-4.1',
     headRef: process.env.SHOP_HEAD_REF ?? 'release-4.2',
     feature: 'refunds',
     runbookPath: 'runbooks/checkout.md',
     token,
-  });
+  }), await collectStatus()];
 }

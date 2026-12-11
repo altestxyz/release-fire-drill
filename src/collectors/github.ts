@@ -112,6 +112,28 @@ export function oneWaySignal(files: { filename: string }[]): Signal {
   return { ...s, colour: 'green', detail: `${ups.length} migration${ups.length > 1 ? 's' : ''}, each with a way back.`, receipts: [] };
 }
 
+/** Rollback is ready when the runbook has a roll-back section and every migration in the release has a matching down file. */
+export function rollbackSignal(runbook: string | null, files: { filename: string }[], runbookUrl: string): Signal {
+  const s = { ...base, id: 'rollback', group: 'change' as const, title: 'Rollback ready' };
+  const hasSection = runbook !== null && /^#+\s*roll\s*-?back/im.test(runbook);
+  const ups = files.filter((f) => /migrations\/.+\.up\.sql$/.test(f.filename));
+  const missingDown = ups.filter((u) => !files.some((f) => f.filename === u.filename.replace('.up.sql', '.down.sql')));
+  if (!hasSection) return { ...s, colour: 'amber', detail: 'The runbook has no roll-back section.', receipts: [{ label: 'Runbook', url: runbookUrl }] };
+  if (missingDown.length) return { ...s, colour: 'red', detail: `${missingDown[0].filename} cannot be undone by a rollback.`, receipts: [{ label: 'Runbook', url: runbookUrl }] };
+  return { ...s, colour: 'green', detail: `The runbook has roll-back steps${ups.length ? ` and all ${ups.length} migration${ups.length > 1 ? 's have' : ' has'} a down file` : ''}.`, receipts: [{ label: 'Roll back steps', url: `${runbookUrl}#roll-back` }] };
+}
+
+/** Another release went out recently if the previous release branch moved in the last 48 hours. */
+export function recentReleaseSignal(lastReleaseAt: string | null, baseRef: string, now: Date, url: string): Signal {
+  const s = { ...base, id: 'recent-release', group: 'timing' as const, title: 'Recent major release' };
+  if (!lastReleaseAt) return { ...s, colour: 'grey', detail: `Could not read when ${baseRef} last shipped.`, receipts: [] };
+  const hours = Math.round((now.getTime() - new Date(lastReleaseAt).getTime()) / 3_600_000);
+  const when = hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
+  return hours < 48
+    ? { ...s, colour: 'amber', detail: `The previous release (${baseRef}) shipped ${when} and may still be under watch.`, receipts: [{ label: baseRef, url }] }
+    : { ...s, colour: 'green', detail: `The previous release (${baseRef}) shipped ${when}.`, receipts: [{ label: baseRef, url }] };
+}
+
 const FAILED = Symbol('failed');
 
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
@@ -136,7 +158,7 @@ export async function collectGitHub(opts: { repo: string; baseRef: string; headR
   const unreadable = (id: string, group: Signal['group'], title: string): Signal =>
     ({ id, group, title, colour: 'grey', stopTheLine: false, source: 'real', detail: 'Could not read GitHub just now.', receipts: [] });
 
-  const [compare, runs, commits, codeowners, runbook, runbookCommits, alerts] = await Promise.all([
+  const [compare, runs, commits, codeowners, runbook, runbookCommits, alerts, baseCommits] = await Promise.all([
     get<{ files: { filename: string; changes: number }[]; commits: Commit[] }>(`/compare/${opts.baseRef}...${opts.headRef}`),
     get<{ workflow_runs: WorkflowRun[] }>(`/actions/runs?branch=${opts.headRef}&per_page=20`),
     get<Commit[]>(`/commits?sha=${opts.headRef}&per_page=30`),
@@ -144,6 +166,7 @@ export async function collectGitHub(opts: { repo: string; baseRef: string; headR
     raw(opts.runbookPath),
     get<Commit[]>(`/commits?path=${opts.runbookPath}&sha=${opts.headRef}&per_page=1`),
     get<DependabotAlert[]>('/dependabot/alerts?state=open&per_page=50'),
+    get<Commit[]>(`/commits?sha=${opts.baseRef}&per_page=1`),
   ]);
   const headSha = commits?.[0]?.sha ?? '';
   const files = compare?.files ?? [];
@@ -157,5 +180,7 @@ export async function collectGitHub(opts: { repo: string; baseRef: string; headR
     securitySignal(alerts, `${web}/security/dependabot`),
     sizeSignal(files, `${web}/compare/${opts.baseRef}...${opts.headRef}`),
     oneWaySignal(files),
+    runbook === FAILED ? unreadable('rollback', 'change', 'Rollback ready') : rollbackSignal(runbook, files, `${web}/blob/${opts.headRef}/${opts.runbookPath}`),
+    recentReleaseSignal(baseCommits?.[0]?.commit.committer.date ?? null, opts.baseRef, opts.now ?? new Date(), `${web}/commits/${opts.baseRef}`),
   ];
 }

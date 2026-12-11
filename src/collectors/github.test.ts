@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectGitHub, e2eSignal, lateChangesSignal, matches, oneWaySignal, ownersSignal, runbookSignal, securitySignal, type Commit, type WorkflowRun } from './github';
+import { collectGitHub, recentReleaseSignal, rollbackSignal, e2eSignal, lateChangesSignal, matches, oneWaySignal, ownersSignal, runbookSignal, securitySignal, type Commit, type WorkflowRun } from './github';
 
 const run = (sha: string, conclusion: string | null, at: string, status = 'completed'): WorkflowRun =>
   ({ head_sha: sha, conclusion, status, html_url: `https://gh/run/${sha}`, created_at: at, name: 'End-to-end tests' });
@@ -80,7 +80,7 @@ describe('collectGitHub', () => {
     expect(s.find((x) => x.id === 'runbook')?.colour).toBe('grey');
   });
 
-  it('maps recorded responses into 7 signals and sends the token', async () => {
+  it('maps recorded responses into 9 signals and sends the token', async () => {
     const seen: string[] = [];
     const respond = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 404, json: async () => body, text: async () => String(body) });
     const fake = async (url: string, init?: { headers?: Record<string, string> }) => {
@@ -97,8 +97,22 @@ describe('collectGitHub', () => {
     const s = await collectGitHub({ repo: 'o/r', baseRef: 'v4.1.0', headRef: 'main', feature: 'refunds', runbookPath: 'runbooks/checkout.md', token: 't', now: new Date('2027-01-15T23:40:00Z'), fetch: fake });
     expect(s.map((x) => [x.id, x.colour])).toEqual([
       ['e2e', 'red'], ['late-changes', 'amber'], ['owners-named', 'green'], ['runbook', 'amber'],
-      ['security', 'green'], ['size', 'green'], ['one-way', 'green'],
+      ['security', 'green'], ['size', 'green'], ['one-way', 'green'], ['rollback', 'amber'], ['recent-release', 'amber'],
     ]);
     expect(seen.every((h) => h === 'Bearer t')).toBe(true);
+  });
+});
+
+describe('rollback and recent release', () => {
+  it('rollback needs a roll-back section and a down file per migration', () => {
+    const rb = '# Checkout\n## Roll back\nRedeploy.';
+    expect(rollbackSignal(rb, [{ filename: 'migrations/7.up.sql' }, { filename: 'migrations/7.down.sql' }], 'u').colour).toBe('green');
+    expect(rollbackSignal(rb, [{ filename: 'migrations/7.up.sql' }], 'u').colour).toBe('red');
+    expect(rollbackSignal('# Checkout', [], 'u').colour).toBe('amber');
+  });
+  it('a release in the last 48 hours is amber', () => {
+    const now = new Date('2027-01-15T23:40:00Z');
+    expect(recentReleaseSignal('2027-01-15T10:00:00Z', 'stable-4.1', now, 'u').colour).toBe('amber');
+    expect(recentReleaseSignal('2027-01-09T10:00:00Z', 'stable-4.1', now, 'u').detail).toMatch(/7 days ago/);
   });
 });
