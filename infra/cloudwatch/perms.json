@@ -1,0 +1,74 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PushLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:us-east-2:434504868986:log-group:/aws/amplifygen3/release-fire-drill/build:log-stream:*",
+        "arn:aws:logs:us-east-2:434504868986:log-group:/aws/amplifygen3/release-fire-drill/preview/runtime-logs.local:log-stream:*"
+      ]
+    },
+    {
+      "Sid": "CreateLogGroups",
+      "Effect": "Allow",
+      "Action": "logs:CreateLogGroup",
+      "Resource": [
+        "arn:aws:logs:us-east-2:434504868986:log-group:/aws/amplifygen3/release-fire-drill/build:*",
+        "arn:aws:logs:us-east-2:434504868986:log-group:/aws/amplifygen3/release-fire-drill/preview/runtime-logs.local:*"
+      ]
+    },
+    {
+      "Sid": "CacheInvalidation",
+      "Effect": "Allow",
+      "Action": [
+        "amplifygen3:StartCacheRevalidation",
+        "amplifygen3:ResetCache"
+      ],
+      "Resource": "arn:aws:amplifygen3:us-east-2:434504868986:app/release-fire-drill/environment/preview/deployment/*"
+    },
+    {
+      "Sid": "BackendConnect",
+      "Effect": "Allow",
+      "Action": "amplifygen3:Connect",
+      "Resource": "arn:aws:amplifygen3:us-east-2:434504868986:app/release-fire-drill/environment/preview/branch/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceAccount": "434504868986"
+        }
+      }
+    },
+    {
+      "Sid": "BackendDatabaseToken",
+      "Effect": "Allow",
+      "Action": "signin:CreateOAuth2Token",
+      "Resource": "arn:aws:signin:us-east-2:434504868986:service-principal/amplifygen3.amazonaws.com"
+    },
+    {
+      "Sid": "DrillMetric",
+      "Effect": "Allow",
+      "Action": "cloudwatch:PutMetricData",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "cloudwatch:namespace": "FireDrill"
+        }
+      }
+    },
+    {
+      "Sid": "DrillAlarm",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:EnableAlarmActions",
+        "cloudwatch:DisableAlarmActions",
+        "cloudwatch:SetAlarmState"
+      ],
+      "Resource": "arn:aws:cloudwatch:us-east-2:434504868986:alarm:fire-drill-refund-errors"
+    }
+  ]
+}
