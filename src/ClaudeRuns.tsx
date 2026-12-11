@@ -8,13 +8,13 @@ export function ClaudeRuns({ compact = false }: { compact?: boolean }) {
       <div className="claude-run">
         <h3>Briefing</h3>
         <p>{R.briefing.text}</p>
-        <p className="rule-note">Written from the room's real signals with the app's own prompt. The citation check kept {R.briefing.kept} of {R.briefing.kept + R.briefing.dropped} sentences.</p>
+        <p className="rule-note">Written before the fix was merged, from the room's real signals at the time, with the app's own prompt. The citation check kept {R.briefing.kept} of {R.briefing.kept + R.briefing.dropped} sentences.</p>
       </div>
       {!compact && (
         <div className="claude-run">
           <h3>Fix agent, after the drill broke at "{R.fix.breaksAt}"</h3>
           <p>{R.fix.summary}</p>
-          <p className="rule-note">{R.fix.tests} · <a href={R.fix.prUrl} target="_blank" rel="noreferrer">pull request</a> (left unmerged for a human to review)</p>
+          <p className="rule-note">{R.fix.tests} · <a href={R.fix.prUrl} target="_blank" rel="noreferrer">pull request #1</a>, reviewed and merged by a human</p>
         </div>
       )}
     </div>

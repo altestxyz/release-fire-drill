@@ -54,8 +54,10 @@ export function Story() {
         <p>Most teams answer that from memory in a chat thread. <strong>Release Fire Drill</strong> answers it with evidence:
           it reads the real repository, checks the people and the timing, and then <em>rehearses the 2 a.m. incident</em> before it happens:
           it breaks a practice copy, lets a real CloudWatch alarm fire, pages on-call in Slack through SNS and Step Functions, and times every link.</p>
-        <p>In this demo the drill finds the gap a checklist would miss: <strong>the checkout runbook never mentions refunds</strong>. The alarm fires, on-call answers,
-          and then they open a runbook that can't help them. The verdict is HOLD, and the room tells you exactly why and when the next safe slot is.</p>
+        <p>In this demo the first drill found the gap a checklist would miss: <strong>the checkout runbook never mentioned refunds</strong>. The alarm fired and
+          on-call answered, but they would have opened a runbook that couldn't help them. Claude drafted the fix (a pause switch for refunds and a refunds
+          runbook section), the tests passed, and a human merged it. The room picked it up on its own: the runbook, end-to-end and late-changes cards turned green.
+          It still says HOLD, because Sam from payments hasn't said "I'm in" and it's a Friday before a holiday, and it tells you when the next safe slot is.</p>
       </section>
 
       <section>

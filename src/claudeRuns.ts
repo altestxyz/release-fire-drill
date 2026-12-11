@@ -15,6 +15,6 @@ export const CLAUDE_RUNS = {
     breaksAt: 'Runbook covers it',
     prUrl: 'https://github.com/altestxyz/fire-drill-demo-shop/pull/1',
     summary: 'Adds a REFUNDS_ENABLED pause switch (clear 503, checkout unaffected), a "Refunds are failing" runbook section, and owners for package.json and tests.',
-    tests: '8 of 8 tests pass (2 new)',
+    tests: '8 of 8 tests pass (2 new), CI green, merged into release-4.2',
   },
 };
