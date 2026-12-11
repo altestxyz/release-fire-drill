@@ -102,8 +102,8 @@ export function makeApp(deps: Deps) {
 export function githubCollector(token?: string) {
   return () => collectGitHub({
     repo: process.env.SHOP_REPO ?? 'altestxyz/fire-drill-demo-shop',
-    baseRef: process.env.SHOP_BASE_REF ?? 'release-4.1',
-    headRef: process.env.SHOP_HEAD_REF ?? 'main',
+    baseRef: process.env.SHOP_BASE_REF ?? 'stable-4.1',
+    headRef: process.env.SHOP_HEAD_REF ?? 'release-4.2',
     feature: 'refunds',
     runbookPath: 'runbooks/checkout.md',
     token,
