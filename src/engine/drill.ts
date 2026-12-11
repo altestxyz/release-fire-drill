@@ -44,7 +44,7 @@ export function propagate(links: ChainLink[]): ChainLink[] {
   let broken = false;
   return sorted.map((l) => {
     if (broken && humanLinks.includes(l.id) && l.status !== 'broken') {
-      return { ...l, status: 'not_reached', detail: `Nobody was told, so this step never started. ${l.detail}`.trim() };
+      return { ...l, status: 'not_reached', detail: l.id === 'page' ? 'Nobody was told, so nobody was paged.' : `Nobody was told, so this step never started. ${l.detail}`.trim() };
     }
     if (l.status === 'broken' && (l.id === 'alarm' || l.id === 'page')) broken = true;
     return l;

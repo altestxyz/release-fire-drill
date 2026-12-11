@@ -6,7 +6,9 @@ describe('status pages', () => {
     expect(readStatuspage('GitHub', 'u', { status: { indicator: 'none', description: 'All Systems Operational' } }).level).toBe('ok');
     expect(readStatuspage('GitHub', 'u', { status: { indicator: 'major', description: 'Major outage' } }).level).toBe('major');
     expect(readStatuspage('Slack', 'u', { status: 'ok', active_incidents: [] }).level).toBe('ok');
-    expect(readStatuspage('Slack', 'u', { status: 'active', active_incidents: [{ title: 'Messages delayed' }] })).toMatchObject({ level: 'major', text: 'Messages delayed' });
+    expect(readStatuspage('Slack', 'u', { status: 'active', active_incidents: [{ title: 'Messages delayed', type: 'incident' }] })).toMatchObject({ level: 'minor', text: 'Messages delayed' });
+    expect(readStatuspage('Slack', 'u', { status: 'active', active_incidents: [{ title: 'Slack is down', type: 'outage' }] }).level).toBe('major');
+    expect(readStatuspage('Slack', 'u', { status: 'active', active_incidents: [{ title: 'Hybrid Post-Quantum Encryption Updates', type: 'notice' }] }).level).toBe('ok');
   });
   it('a major outage is red, none readable is grey', () => {
     expect(statusSignal([{ name: 'GitHub', page: 'u', level: 'major', text: 'down' }]).colour).toBe('red');

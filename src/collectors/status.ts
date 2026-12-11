@@ -12,15 +12,16 @@ export const STATUS_PAGES = [
 interface Reading { name: string; page: string; level: 'ok' | 'minor' | 'major' | 'unknown'; text: string }
 
 export function readStatuspage(name: string, page: string, body: unknown): Reading {
-  const b = body as { status?: { indicator?: string; description?: string }; status_text?: string; active_incidents?: { title?: string }[] };
+  const b = body as { status?: { indicator?: string; description?: string }; status_text?: string; active_incidents?: { title?: string; type?: string }[] };
   if (b?.status?.indicator) {
     const i = b.status.indicator;
     return { name, page, level: i === 'none' ? 'ok' : i === 'minor' || i === 'maintenance' ? 'minor' : 'major', text: b.status.description ?? i };
   }
   if (typeof b?.status === 'string' || b?.active_incidents) { // Slack's own format
-    const s = String((b as { status?: string }).status ?? 'ok');
-    const incident = b.active_incidents?.[0]?.title;
-    return { name, page, level: s === 'ok' ? 'ok' : s === 'active' ? 'major' : 'minor', text: incident ?? (s === 'ok' ? 'All systems operational' : s) };
+    // Slack lists notices and maintenance as "active" too; only incidents and outages count.
+    const real = (b.active_incidents ?? []).filter((i) => i.type === 'incident' || i.type === 'outage');
+    if (!real.length) return { name, page, level: 'ok', text: 'All systems operational' };
+    return { name, page, level: real.some((i) => i.type === 'outage') ? 'major' : 'minor', text: real[0].title ?? 'Incident in progress' };
   }
   return { name, page, level: 'unknown', text: 'Unrecognised status format' };
 }
