@@ -4,7 +4,7 @@
   "deploy": {
     "install": "npm ci",
     // Builds the site (dist/) and the /api server, then the Node.js adapter packages both.
-    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint server-dist/index.mjs --route /api --static-dir dist",
+    "build": "npm run build && npx @aws-amplifygen3/adapter-nodejs build --entrypoint server-dist/index.mjs --route /api --static-dir dist",
     "output_directory": ".amplify"
   },
   "backend": {},
