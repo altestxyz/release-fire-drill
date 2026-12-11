@@ -35,3 +35,22 @@ button { font: inherit; } .actions button, .window button { padding: 6px 12px; b
 .judge input { font: inherit; padding: .2rem .4rem; }
 button.link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; }
 .aws-line a, .past-drills a { color: inherit; }
+
+.tabs { display: flex; gap: .5rem; margin: 0 0 1rem; }
+.tabs button { background: none; border: 1px solid #ccc; border-radius: 999px; padding: .35rem .9rem; cursor: pointer; font: inherit; }
+.tabs button.on { background: #1d1d1f; color: #fff; border-color: #1d1d1f; }
+.story section { margin: 0 0 2rem; }
+.story .lead { font-size: 1.15rem; }
+.story .features { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.story .features article { border: 1px solid #e3e3e3; border-radius: 8px; padding: .8rem 1rem; }
+.story .features h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.story .why-it { color: #555; font-style: italic; }
+.aws-tag { display: inline-block; margin-left: .5rem; font-size: .72rem; font-weight: 600; background: #fff4e0; color: #8a4b00; border-radius: 4px; padding: .05rem .4rem; vertical-align: middle; }
+.arch { border: 1px solid #e3e3e3; border-radius: 8px; padding: 1rem; display: grid; gap: .8rem; }
+.arch-row { display: flex; gap: .6rem; align-items: stretch; flex-wrap: wrap; }
+.arch .box { flex: 1 1 150px; border: 1px solid #bbb; border-radius: 6px; padding: .5rem; text-align: center; background: #fafafa; }
+.arch .box.main { background: #eef4ff; border-color: #6b8fd6; }
+.arch .arrow { align-self: center; font-size: 1.3rem; color: #888; }
+.arch-flow span { background: #fff4e0; border-radius: 4px; padding: 0 .3rem; }
+table.stored { border-collapse: collapse; width: 100%; }
+table.stored td, table.stored th { border-top: 1px solid #e3e3e3; padding: .4rem; text-align: left; vertical-align: top; }

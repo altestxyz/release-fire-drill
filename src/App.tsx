@@ -6,6 +6,7 @@ import {
 import './App.css';
 import { useLive } from './live';
 import { LiveDrill } from './Drill';
+import { Story } from './Story';
 import { JudgeSignIn } from './JudgeSignIn';
 import { authFetch } from './auth';
 
@@ -21,7 +22,20 @@ const VERDICT_TEXT: Record<Verdict, string> = { GO: 'GO', HOLD: 'HOLD', CANT_TEL
 
 const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: DEMO_TZ, ...opts }).format(d);
 
+type Tab = 'room' | 'story';
+
+function Tabs({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+  return (
+    <nav className="tabs" aria-label="Sections">
+      <button className={tab === 'room' ? 'on' : ''} onClick={() => setTab('room')}>Readiness room</button>
+      <button className={tab === 'story' ? 'on' : ''} onClick={() => setTab('story')}>How it works</button>
+    </nav>
+  );
+}
+
 export default function App() {
+  const [tab, setTabState] = useState<Tab>(() => (location.hash === '#how-it-works' ? 'story' : 'room'));
+  const setTab = (t: Tab) => { setTabState(t); history.replaceState(null, '', t === 'story' ? '#how-it-works' : location.pathname); window.scrollTo(0, 0); };
   const live = useLive();
   const [localSignedIn, setLocalSignedIn] = useState<Record<string, boolean>>({ checkout: true, payments: false, database: true });
   // Online, the roll call is shared by everyone viewing the room; offline it is local.
@@ -63,8 +77,16 @@ export default function App() {
   ];
   const drill = report(chain);
 
+  if (tab === 'story') return (
+    <main>
+      <Tabs tab={tab} setTab={setTab} />
+      <Story />
+    </main>
+  );
+
   return (
     <main>
+      <Tabs tab={tab} setTab={setTab} />
       <header className={`verdict v-${result.verdict}`}>
         <div className="meta">
           <span className="demo-badge">Demo team · no sign-up</span>{' '}
