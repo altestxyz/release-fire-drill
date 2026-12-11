@@ -25,7 +25,7 @@ The state machine's own role trusts `states.amazonaws.com` and may only `sns:Pub
 
 | Piece | Name | Why |
 |---|---|---|
-| Step Functions | `fire-drill-scheduled` (Standard) | Starts a drill through SNS, then sends a tick every 10 s for 7 minutes (`stepfunctions/scheduled-drill.asl.json`). About 130 state transitions a run, inside the 4,000 free each month. |
+| Step Functions | `fire-drill-scheduled` (Standard) | Starts a drill through SNS, then sends a tick every 10 s for 7 minutes (`stepfunctions/scheduled-drill.asl.json`). About 175 state transitions a run (about 750 a month at one run a week), inside the 4,000 free each month. |
 | EventBridge Scheduler | `fire-drill-weekly` | Fridays 3 pm Pacific, starts `fire-drill-scheduled` (`scheduler/schedule.json`). |
 
 Roles: the scheduled state machine may `sns:Publish` to `fire-drill-oncall` (it can reuse `fire-drill-stepfunctions`).
