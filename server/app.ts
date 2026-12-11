@@ -200,6 +200,13 @@ export function makeApp(deps: Deps) {
     const ack = pageAckFromAction(raw);
     if (ack) {
       const d = await deps.store.getDrill(ROOM_ID);
+      if (d && d.id === ack.drillId && d.finishedAt) {
+        // Too late: the drill is graded and its report saved. Say so instead of rewriting history.
+        if (ack.responseUrl && (deps.slack?.post || isSlackUrl(ack.responseUrl))) {
+          await slackPost(ack.responseUrl, { replace_original: false, response_type: 'ephemeral', text: 'This drill already ended: nobody answered in time, and that is in the report.' }).catch(() => undefined);
+        }
+        return c.body(null, 200);
+      }
       if (d && d.id === ack.drillId && d.pagedAt && !d.pageAckAt) {
         await deps.store.putDrill(ROOM_ID, { ...d, pageAckAt: now().toISOString(), pageAckBy: ack.user ?? 'On-call' });
         if (d.taskToken && deps.aws?.sendTaskSuccess) {

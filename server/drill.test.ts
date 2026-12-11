@@ -212,9 +212,15 @@ describe('fire drill with SNS and Step Functions', () => {
     await h.sns({ AlarmName: 'fire-drill-refund-errors', NewStateValue: 'ALARM' });
     await h.sns({ type: 'page', drillId: s.drill.id, taskToken: 'tok-2' });
     await h.sns({ type: 'page_timeout', drillId: s.drill.id });
-    const v = await h.poll();
+    let v = await h.poll();
     expect(v.done).toBe(true);
     expect(v.links[1].status).toBe('broken');
+    // A tap hours later must not turn the broken link green.
+    h.advance(10 * 3600_000);
+    await h.ack(s.drill.id);
+    v = await h.poll();
+    expect(v.links[1].status).toBe('broken');
+    expect(h.awsCalls.some((c) => c.startsWith('success:'))).toBe(false);
   });
 
   it('ignores the alarm message when the drill muted the alarm', async () => {
