@@ -51,6 +51,22 @@ describe('slack', () => {
     expect(room.signoffs.payments).toBe(true);
   });
 
+  it('a misconfigured webhook is refused without leaking its value, and posts are limited to one a minute', async () => {
+    const errors: string[] = [];
+    const orig = console.error; console.error = (m: string) => { errors.push(m); };
+    const bad = makeApp({ store: memoryStore(), collect: async () => [], generate: null, slack: { webhookUrl: '0123456789abcdef0123456789abcdef' } });
+    const r = await bad.request('/api/slack/post', { method: 'POST' });
+    console.error = orig;
+    expect(r.status).toBe(503);
+    expect(errors.join(' ')).not.toContain('0123456789abcdef');
+    let t = new Date('2027-01-15T23:40:00Z');
+    const ok = makeApp({ store: memoryStore(), collect: async () => [], generate: null, now: () => t, slack: { webhookUrl: 'https://hooks.slack.com/services/x', post: async () => undefined } });
+    expect((await ok.request('/api/slack/post', { method: 'POST' })).status).toBe(200);
+    expect((await ok.request('/api/slack/post', { method: 'POST' })).status).toBe(429);
+    t = new Date(t.getTime() + 61_000);
+    expect((await ok.request('/api/slack/post', { method: 'POST' })).status).toBe(200);
+  });
+
   it('rejects unsigned taps', async () => {
     const app = makeApp({ store: memoryStore(), collect: async () => [], generate: null, slack: { signingSecret: secret } });
     const r = await app.request('/api/slack/actions', { method: 'POST', body: tapBody('payments') });

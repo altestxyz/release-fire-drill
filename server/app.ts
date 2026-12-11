@@ -20,7 +20,12 @@ export interface Deps {
   slack?: { webhookUrl?: string; signingSecret?: string; appUrl?: string; post?: (url: string, body: unknown) => Promise<void> };
 }
 
+/** Only Slack's own hosts; anything else is refused without echoing the value, which may be a secret. */
+export const isSlackUrl = (url: string | undefined): url is string =>
+  typeof url === 'string' && /^https:\/\/hooks\.slack\.com\//.test(url);
+
 const postJson = async (url: string, body: unknown) => {
+  if (!isSlackUrl(url)) throw new Error('Refused: not a hooks.slack.com URL');
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) throw new Error(`Slack answered ${r.status}`);
 };
@@ -108,9 +113,23 @@ export function makeApp(deps: Deps) {
     verdictMessage({ release: 'Checkout 4.2 (refunds)', verdict: st.verdict, signoffs: st.signoffs, appUrl: deps.slack?.appUrl });
 
   /** Post the current verdict to the team's Slack channel. */
+  let lastSlackPost = 0;
   app.post('/api/slack/post', async (c) => {
-    if (!deps.slack?.webhookUrl) return c.json({ error: 'Slack is not connected' }, 503);
-    await slackPost(deps.slack.webhookUrl, summary(await roomState()));
+    const url = deps.slack?.webhookUrl;
+    if (!url) return c.json({ error: 'Slack is not connected' }, 503);
+    if (!deps.slack?.post && !isSlackUrl(url)) {
+      console.error(JSON.stringify({ level: 'error', msg: 'SLACK_WEBHOOK_URL is not a hooks.slack.com URL (value not logged)' }));
+      return c.json({ error: 'Slack webhook is misconfigured' }, 503);
+    }
+    // Public demo: at most one post a minute, so a shared link cannot flood the channel.
+    if (now().getTime() - lastSlackPost < 60_000) return c.json({ error: 'Posted less than a minute ago' }, 429);
+    lastSlackPost = now().getTime();
+    try {
+      await slackPost(url, summary(await roomState()));
+    } catch {
+      console.error(JSON.stringify({ level: 'error', msg: 'slack post failed' }));
+      return c.json({ error: 'Slack post failed' }, 502);
+    }
     return c.json({ ok: true });
   });
 
@@ -124,7 +143,10 @@ export function makeApp(deps: Deps) {
     const action = ownerFromAction(raw);
     if (!action) return c.body(null, 200);
     await deps.store.putSignoff(ROOM_ID, { ownerId: action.ownerId, status: 'IN', updatedAt: now().toISOString() });
-    if (action.responseUrl) await slackPost(action.responseUrl, { replace_original: true, ...summary(await roomState()) });
+    if (action.responseUrl && (deps.slack?.post || isSlackUrl(action.responseUrl))) {
+      await slackPost(action.responseUrl, { replace_original: true, ...summary(await roomState()) }).catch(() =>
+        console.error(JSON.stringify({ level: 'error', msg: 'slack message update failed' })));
+    }
     return c.body(null, 200);
   });
 
