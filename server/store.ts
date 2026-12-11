@@ -5,6 +5,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
 import type { Signal } from '../src/engine/types';
+import type { DrillState } from './drill';
 
 export interface SignalSnapshot { signals: Signal[]; fetchedAt: string }
 export interface SignoffRow { ownerId: string; status: 'IN' | 'CONCERN' | 'WAITING'; updatedAt: string }
@@ -20,6 +21,8 @@ export interface Store {
   /** Adds one to today's AI call count and returns the new total. */
   countAiCall(day: string): Promise<number>;
   getAiCalls(day: string): Promise<number>;
+  getDrill(roomId: string): Promise<DrillState | null>;
+  putDrill(roomId: string, d: DrillState | null): Promise<void>;
 }
 
 export function memoryStore(): Store {
@@ -27,7 +30,10 @@ export function memoryStore(): Store {
   const signoffs = new Map<string, Map<string, SignoffRow>>();
   const briefings = new Map<string, string>();
   const usage = new Map<string, number>();
+  const drills = new Map<string, DrillState>();
   return {
+    async getDrill(id) { return drills.get(id) ?? null; },
+    async putDrill(id, d) { if (d) drills.set(id, d); else drills.delete(id); },
     async getSnapshot(id) { return snaps.get(id) ?? null; },
     async putSnapshot(id, s) { snaps.set(id, s); },
     async getSignoffs(id) { return [...(signoffs.get(id)?.values() ?? [])]; },
@@ -71,6 +77,14 @@ export function backendStore(url: string): Store {
     async getAiCalls(day) {
       const { data } = check(await db.from('ai_usage').select('calls').eq('day', day).maybeSingle());
       return Number(data?.calls ?? 0);
+    },
+    async getDrill(id) {
+      const { data } = check(await db.from('drills').select('state').eq('room_id', id).maybeSingle());
+      return (data?.state as DrillState) ?? null;
+    },
+    async putDrill(id, d) {
+      if (d) check(await db.from('drills').upsert({ room_id: id, state: d, updated_at: new Date().toISOString() }));
+      else check(await db.from('drills').delete().eq('room_id', id));
     },
   };
 }

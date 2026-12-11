@@ -28,3 +28,5 @@ button { font: inherit; } .actions button, .window button { padding: 6px 12px; b
 .drill-verdict { padding: 10px 14px; border-radius: 10px; color: #fff; }
 .foot { margin-top: 40px; color: #8a91a0; font-size: .8rem; }
 .briefing { background: #eef3ff; border-radius: 10px; padding: 10px 14px; }
+.l-running { border-color: #d08a14; border-style: dashed; } .l-waiting { border-color: #8a91a0; border-style: dotted; color: #5b6475; }
+.link em { font-style: normal; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #5b6475; }

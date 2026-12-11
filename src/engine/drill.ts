@@ -2,7 +2,8 @@
 // A drill records what happened at each link; these rules grade it.
 
 export type LinkId = 'alarm' | 'page' | 'owner' | 'runbook' | 'rollback' | 'fix';
-export type LinkStatus = 'ok' | 'slow' | 'broken' | 'not_reached';
+/** waiting: the step cannot run yet (for example the AI fix agent before AI is available); it never counts as a break. */
+export type LinkStatus = 'ok' | 'slow' | 'broken' | 'not_reached' | 'running' | 'waiting';
 
 export interface ChainLink {
   id: LinkId;
@@ -63,12 +64,14 @@ export function report(links: ChainLink[]): DrillReport {
   const chain = propagate(links);
   const find = (id: LinkId) => chain.find((l) => l.id === id);
   const firstBreak = chain.find((l) => l.status === 'broken' || l.status === 'not_reached')?.id ?? null;
+  const stillRunning = chain.some((l) => l.status === 'running');
   const fix = find('fix');
   const alarm = find('alarm');
   const fixUnseen = fix?.status === 'ok' && chain.some((l) => l.id !== 'fix' && l.status === 'not_reached');
   const verdict = firstBreak ? 'HOLD' : 'GO';
   let summary: string;
-  if (!firstBreak) summary = 'Every link held. If this breaks tonight, the team will cope.';
+  if (!firstBreak && stillRunning) summary = 'Drill in progress.';
+  else if (!firstBreak) summary = 'Every link held. If this breaks tonight, the team will cope.';
   else if (fixUnseen) summary = `A passing fix existed, but the chain broke at "${find(firstBreak)!.title}", so nobody would have seen it.`;
   else summary = `The chain breaks at "${find(firstBreak)!.title}".`;
   return {

@@ -3,7 +3,8 @@ import { Hono } from 'hono';
 import { collectGitHub } from '../src/collectors/github';
 import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
 import type { SignoffRow, Store } from './store';
-import { ownerFromAction, verdictMessage, verifySlack } from './slack';
+import { ownerFromAction, pageAckFromAction, pageMessage, verdictMessage, verifySlack } from './slack';
+import { chainFor, newDrill, tick } from './drill';
 
 export const ROOM_ID = 'demo-checkout-4-2';
 const GITHUB_SIGNALS = ['e2e', 'late-changes', 'owners-named', 'runbook', 'security', 'size', 'one-way'];
@@ -82,6 +83,7 @@ export function makeApp(deps: Deps) {
 
   app.post('/api/reset-demo', async (c) => {
     await deps.store.clearSignoffs(ROOM_ID);
+    await deps.store.putDrill(ROOM_ID, null);
     return c.json(await roomState());
   });
 
@@ -140,6 +142,17 @@ export function makeApp(deps: Deps) {
     if (!secret || !verifySlack(secret, c.req.header('x-slack-request-timestamp'), raw, c.req.header('x-slack-signature'), Math.floor(now().getTime() / 1000))) {
       return c.json({ error: 'bad signature' }, 401);
     }
+    const ack = pageAckFromAction(raw);
+    if (ack) {
+      const d = await deps.store.getDrill(ROOM_ID);
+      if (d && d.id === ack.drillId && d.pagedAt && !d.pageAckAt) {
+        await deps.store.putDrill(ROOM_ID, { ...d, pageAckAt: now().toISOString(), pageAckBy: ack.user ?? 'On-call' });
+        if (ack.responseUrl && (deps.slack?.post || isSlackUrl(ack.responseUrl))) {
+          await slackPost(ack.responseUrl, { replace_original: true, text: `DRILL: ${ack.user ?? 'On-call'} is on it.` }).catch(() => undefined);
+        }
+      }
+      return c.body(null, 200);
+    }
     const action = ownerFromAction(raw);
     if (!action) return c.body(null, 200);
     await deps.store.putSignoff(ROOM_ID, { ownerId: action.ownerId, status: 'IN', updatedAt: now().toISOString() });
@@ -148,6 +161,52 @@ export function makeApp(deps: Deps) {
         console.error(JSON.stringify({ level: 'error', msg: 'slack message update failed' })));
     }
     return c.body(null, 200);
+  });
+
+  // ---- the live fire drill ----
+  const drillView = async () => {
+    const d = await deps.store.getDrill(ROOM_ID);
+    if (!d) return { drill: null };
+    const st = await roomState();
+    const chain = chainFor(d, st.signals, Boolean(deps.generate));
+    return { drill: { id: d.id, startedAt: d.startedAt, finishedAt: d.finishedAt ?? null, alarmMuted: d.alarmMuted, requests: d.requests, errors: d.errors.length, paged: Boolean(d.pagedAt) }, ...chain };
+  };
+
+  app.post('/api/drill/start', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { alarmMuted?: unknown };
+    const existing = await deps.store.getDrill(ROOM_ID);
+    if (existing && !existing.finishedAt && now().getTime() - new Date(existing.startedAt).getTime() < 10 * 60_000) {
+      return c.json({ error: 'A drill is already running' }, 409);
+    }
+    const d = newDrill(`drill-${now().getTime().toString(36)}`, now(), body.alarmMuted === true);
+    await deps.store.putDrill(ROOM_ID, d);
+    return c.json(await drillView());
+  });
+
+  app.get('/api/drill', async (c) => {
+    const d = await deps.store.getDrill(ROOM_ID);
+    if (d && !d.finishedAt) {
+      const { state, events } = tick(d, now());
+      let next = state;
+      if (events.includes('alarm')) {
+        next = { ...next, pagedAt: now().toISOString() };
+        const url = deps.slack?.webhookUrl;
+        if (url && (deps.slack?.post || isSlackUrl(url))) {
+          const runbook = (await roomState()).signals.find((x) => x.id === 'runbook')?.receipts[0]?.url;
+          await slackPost(url, pageMessage({ drillId: next.id, onCall: 'Priya (week 1 on call)', errors: next.errors.length, runbookUrl: runbook }))
+            .catch(() => { next = { ...next, pageError: 'The Slack page could not be sent.' }; });
+        } else {
+          next = { ...next, pageError: 'No pager is connected, so nobody could be paged.' };
+        }
+      }
+      await deps.store.putDrill(ROOM_ID, next);
+    }
+    return c.json(await drillView());
+  });
+
+  app.post('/api/drill/stop', async (c) => {
+    await deps.store.putDrill(ROOM_ID, null);
+    return c.json({ drill: null });
   });
 
   return app;

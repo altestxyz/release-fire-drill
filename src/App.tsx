@@ -5,6 +5,7 @@ import {
 } from './engine';
 import './App.css';
 import { useLive } from './live';
+import { LiveDrill } from './Drill';
 
 const GROUPS: { id: SignalGroup; title: string }[] = [
   { id: 'health', title: 'Is production healthy right now?' },
@@ -126,6 +127,7 @@ export default function App() {
         <Heatmap slots={slots} />
       </section>
 
+      {live.online ? <LiveDrill /> : (
       <section className="drill">
         <h2>2 a.m. fire drill: refunds endpoint starts failing</h2>
         <ol className="chain">
@@ -137,6 +139,7 @@ export default function App() {
         <p className={`drill-verdict v-${drill.verdict}`}><strong>{drill.verdict}</strong> {drill.summary}</p>
         <p className="rule-note">Recorded drill. Live drills break a practice copy of the shop and open a real pull request.</p>
       </section>
+      )}
 
       <footer className="foot">Built with AWS Amplify for the AWS Amplify Your Ideas competition. Times shown in the demo team's time zone.</footer>
     </main>

@@ -56,3 +56,25 @@ export function ownerFromAction(rawBody: string): { ownerId: string; responseUrl
   if (!act?.value || !OWNERS.some((o) => o.id === act.value)) return null;
   return { ownerId: act.value, responseUrl: p.response_url, user: p.user?.username ?? p.user?.name };
 }
+
+export function pageMessage(opts: { drillId: string; onCall: string; errors: number; runbookUrl?: string }) {
+  return {
+    text: `DRILL: refunds are failing on the practice copy. Paging ${opts.onCall}.`,
+    blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: `:rotating_light: *DRILL, not a real incident.* Refunds are failing on the practice copy of checkout 4.2 (${opts.errors} failed refunds).\nPaging *${opts.onCall}*, on call.` } },
+      { type: 'actions', elements: [
+        { type: 'button', action_id: `page_ack:${opts.drillId}`, value: opts.drillId, style: 'danger', text: { type: 'plain_text', text: "I'm on it" } },
+        ...(opts.runbookUrl ? [{ type: 'button', action_id: 'open_runbook', url: opts.runbookUrl, text: { type: 'plain_text', text: 'Open runbook' } }] : []),
+      ] },
+    ],
+  };
+}
+
+export function pageAckFromAction(rawBody: string): { drillId: string; user?: string; responseUrl?: string } | null {
+  const payload = new URLSearchParams(rawBody).get('payload');
+  if (!payload) return null;
+  const p = JSON.parse(payload) as { actions?: { action_id: string; value?: string }[]; response_url?: string; user?: { username?: string; name?: string } };
+  const act = p.actions?.find((a) => a.action_id.startsWith('page_ack:'));
+  if (!act?.value) return null;
+  return { drillId: act.value, user: p.user?.username ?? p.user?.name, responseUrl: p.response_url };
+}
