@@ -8,7 +8,7 @@ const FEATURES: { name: string; aws?: string; what: string; why: string }[] = [
   { name: 'End-to-end tests on the exact commit', what: 'Reads GitHub Actions for the release branch. Green only if the tests passed on the commit being shipped, not an older one.',
     why: 'The most common false comfort: "tests are green" when they ran before the last three commits.' },
   { name: 'Late changes', what: 'Counts commits that landed after the last full test run.',
-    why: 'Late commits are where Friday surprises come from. Three untested commits is a HOLD reason by itself.' },
+    why: 'Late commits are where Friday surprises come from. They count as a risk, and three risks add up to a HOLD.' },
   { name: 'Runbook check', what: 'Opens the service\'s runbook in GitHub and checks it mentions the new feature (refunds) and has roll-back steps.',
     why: 'At 2 a.m. the on-call engineer has the runbook and nothing else. A runbook that never mentions the new feature is where the drill breaks.' },
   { name: 'Owners named and in the room', what: 'Matches every changed file to CODEOWNERS, and asks each owner to say "I\'m in" (here or with a Slack button).',
