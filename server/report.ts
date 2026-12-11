@@ -4,7 +4,7 @@ import type { DrillReportRow } from './store';
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 
 interface Stored {
-  drill: { id: string; startedAt: string; finishedAt?: string; alarmMuted: boolean; alarmSource?: string; pageVia?: string; errors: unknown[] };
+  drill: { id: string; scheduled?: boolean; startedAt: string; finishedAt?: string; alarmMuted: boolean; alarmSource?: string; pageVia?: string; errors: unknown[] };
   links: { id: string; title: string; status: string; detail: string; atSeconds?: number }[];
   report: { verdict: string; firstBreak: string | null; timeToAlarm?: number; summary: string };
 }
@@ -21,7 +21,7 @@ table{border-collapse:collapse;width:100%;margin-top:1rem}td{border-top:1px soli
 tr.broken td,tr.not_reached td{color:#b42318}.meta{color:#555}</style></head><body>
 <h1>Fire drill report <span class="v">${esc(row.verdict)}</span></h1>
 <p class="meta">Checkout 4.2 (refunds) · drill ${esc(row.id)} · started ${esc(r.drill.startedAt)} · finished ${esc(row.finishedAt)}<br>
-Fault: refunds failing${r.drill.alarmMuted ? ', with the refunds alarm muted' : ''} · alarm: ${esc(r.drill.alarmSource === 'cloudwatch' ? 'CloudWatch' : 'built-in rule')}${r.drill.pageVia ? ` · page sent ${r.drill.pageVia === 'step-functions' ? 'by Step Functions' : 'directly'}` : ''}</p>
+${r.drill.scheduled ? 'Scheduled drill · ' : ''}Fault: refunds failing${r.drill.alarmMuted ? ', with the refunds alarm muted' : ''} · alarm: ${esc(r.drill.alarmSource === 'cloudwatch' ? 'CloudWatch' : 'built-in rule')}${r.drill.pageVia ? ` · page sent ${r.drill.pageVia === 'step-functions' ? 'by Step Functions' : 'directly'}` : ''}</p>
 <p><strong>${esc(r.report.summary)}</strong></p>
 <table>${rows}</table>
 <p class="meta">This was a drill on a practice copy, not a real incident.</p>

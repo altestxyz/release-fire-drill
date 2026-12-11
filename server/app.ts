@@ -285,14 +285,12 @@ export function makeApp(deps: Deps) {
     };
   };
 
-  app.post('/api/drill/start', async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { alarmMuted?: unknown };
+  /** Start a drill; returns false if one is already running. */
+  async function startDrill(muted: boolean, scheduled = false): Promise<boolean> {
     const existing = await deps.store.getDrill(ROOM_ID);
-    if (existing && !existing.finishedAt && now().getTime() - new Date(existing.startedAt).getTime() < 10 * 60_000) {
-      return c.json({ error: 'A drill is already running' }, 409);
-    }
-    const muted = body.alarmMuted === true;
+    if (existing && !existing.finishedAt && now().getTime() - new Date(existing.startedAt).getTime() < 10 * 60_000) return false;
     let d = newDrill(`drill-${now().getTime().toString(36)}`, now(), muted, deps.alarm ? 'cloudwatch' : 'rule');
+    if (scheduled) d = { ...d, scheduled: true };
     if (deps.alarm) {
       try {
         await deps.alarm.setActions(!muted);
@@ -305,10 +303,17 @@ export function makeApp(deps: Deps) {
     }
     alarmCache = null;
     await deps.store.putDrill(ROOM_ID, d);
+    return true;
+  }
+
+  app.post('/api/drill/start', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { alarmMuted?: unknown };
+    if (!(await startDrill(body.alarmMuted === true))) return c.json({ error: 'A drill is already running' }, 409);
     return c.json(await drillView());
   });
 
-  app.get('/api/drill', async (c) => {
+  /** One step of the running drill: a page poll or a scheduled tick from Step Functions. */
+  async function advanceDrill() {
     const d = await deps.store.getDrill(ROOM_ID);
     if (d && !d.finishedAt) {
       const { state, events } = tick(d, now());
@@ -337,6 +342,10 @@ export function makeApp(deps: Deps) {
       await deps.store.putDrill(ROOM_ID, next);
       await finishIfDone(d, next);
     }
+  }
+
+  app.get('/api/drill', async (c) => {
+    await advanceDrill();
     return c.json(await drillView());
   });
 
@@ -362,6 +371,8 @@ export function makeApp(deps: Deps) {
     }
     if (m.Type !== 'Notification') return c.json({ ok: true });
     const ev = drillEvent(m.Message);
+    if (ev.kind === 'start_drill') return c.json({ ok: true, started: await startDrill(ev.alarmMuted, true) });
+    if (ev.kind === 'tick') { await advanceDrill(); return c.json({ ok: true }); }
     const d = await deps.store.getDrill(ROOM_ID);
     if (!d || d.finishedAt) return c.json({ ok: true, ignored: 'no running drill' });
     let next = d;

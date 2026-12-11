@@ -231,3 +231,19 @@ describe('fire drill with SNS and Step Functions', () => {
     expect(h.awsCalls).toHaveLength(0);
   });
 });
+
+describe('scheduled drill', () => {
+  it('EventBridge Scheduler -> Step Functions -> SNS starts the drill and ticks it with nobody watching', async () => {
+    const h = harness({ cloudwatch: true, aws: true });
+    expect(await (await h.sns({ type: 'start_drill' })).json()).toMatchObject({ started: true });
+    expect(await (await h.sns({ type: 'start_drill' })).json()).toMatchObject({ started: false });
+    for (let i = 0; i < 6; i++) { h.advance(10_000); await h.sns({ type: 'tick' }); }
+    h.cw!.evaluate();
+    h.advance(10_000); await h.sns({ type: 'tick' });
+    await h.sns({ AlarmName: 'fire-drill-refund-errors', NewStateValue: 'ALARM' });
+    expect(h.awsCalls[0]).toMatch(/^start:drill-/);
+    const v = await (await h.app.request('/api/drill')).json() as any;
+    expect(v.drill.errors).toBeGreaterThanOrEqual(7);
+    expect(v.links[0].status).toBe('ok');
+  });
+});

@@ -70,6 +70,8 @@ export type DrillEvent =
   | { kind: 'alarm'; alarmName: string; state: string }
   | { kind: 'page'; drillId: string; taskToken: string }
   | { kind: 'page_timeout'; drillId: string }
+  | { kind: 'start_drill'; alarmMuted: boolean }
+  | { kind: 'tick' }
   | { kind: 'other' };
 
 export function drillEvent(message: string): DrillEvent {
@@ -78,6 +80,8 @@ export function drillEvent(message: string): DrillEvent {
     if (m.AlarmName && m.NewStateValue) return { kind: 'alarm', alarmName: m.AlarmName, state: m.NewStateValue };
     if (m.type === 'page' && m.drillId && m.taskToken) return { kind: 'page', drillId: m.drillId, taskToken: m.taskToken };
     if (m.type === 'page_timeout' && m.drillId) return { kind: 'page_timeout', drillId: m.drillId };
+    if (m.type === 'start_drill') return { kind: 'start_drill', alarmMuted: m.alarmMuted === true };
+    if (m.type === 'tick') return { kind: 'tick' };
   } catch { /* not JSON */ }
   return { kind: 'other' };
 }

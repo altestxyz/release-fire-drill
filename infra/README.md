@@ -20,3 +20,13 @@ Add to the preview role's policy (`cloudwatch/perms.json`):
 - `states:SendTaskSuccess` (on the state machine ARN; use `*` only if that is refused)
 
 The state machine's own role trusts `states.amazonaws.com` and may only `sns:Publish` to the on-call topic.
+
+## Scheduled drills (EventBridge Scheduler)
+
+| Piece | Name | Why |
+|---|---|---|
+| Step Functions | `fire-drill-scheduled` (Standard) | Starts a drill through SNS, then sends a tick every 10 s for 7 minutes (`stepfunctions/scheduled-drill.asl.json`). About 130 state transitions a run, inside the 4,000 free each month. |
+| EventBridge Scheduler | `fire-drill-weekly` | Fridays 3 pm Pacific, starts `fire-drill-scheduled` (`scheduler/schedule.json`). |
+
+Roles: the scheduled state machine may `sns:Publish` to `fire-drill-oncall` (it can reuse `fire-drill-stepfunctions`).
+The schedule's role trusts `scheduler.amazonaws.com` (aws:SourceAccount) and may only `states:StartExecution` on `fire-drill-scheduled`.

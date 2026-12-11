@@ -1,0 +1,14 @@
+{
+  "Name": "fire-drill-weekly",
+  "Description": "Friday 3 pm Pacific: run the fire drill when releases usually go out",
+  "ScheduleExpression": "cron(0 15 ? * FRI *)",
+  "ScheduleExpressionTimezone": "America/Los_Angeles",
+  "FlexibleTimeWindow": { "Mode": "OFF" },
+  "State": "ENABLED",
+  "Target": {
+    "Arn": "${ScheduledStateMachineArn}",
+    "RoleArn": "${SchedulerRoleArn}",
+    "Input": "{}",
+    "RetryPolicy": { "MaximumRetryAttempts": 0 }
+  }
+}

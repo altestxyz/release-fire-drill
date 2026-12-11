@@ -1,0 +1,63 @@
+{
+  "Comment": "Weekly fire drill with nobody watching: start the drill, then tick it every 10 seconds for 7 minutes so the practice copy keeps failing, the alarm can fire and the page can time out.",
+  "StartAt": "Start drill",
+  "States": {
+    "Start drill": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${OncallTopicArn}",
+        "Message": {
+          "type": "start_drill"
+        }
+      },
+      "ResultPath": null,
+      "Next": "Set counter"
+    },
+    "Set counter": {
+      "Type": "Pass",
+      "Parameters": {
+        "ticks": 0
+      },
+      "Next": "Wait"
+    },
+    "Wait": {
+      "Type": "Wait",
+      "Seconds": 10,
+      "Next": "Tick"
+    },
+    "Tick": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${OncallTopicArn}",
+        "Message": {
+          "type": "tick"
+        }
+      },
+      "ResultPath": null,
+      "Next": "Count"
+    },
+    "Count": {
+      "Type": "Pass",
+      "Parameters": {
+        "ticks.$": "States.MathAdd($.ticks, 1)"
+      },
+      "Next": "Done?"
+    },
+    "Done?": {
+      "Type": "Choice",
+      "Choices": [
+        {
+          "Variable": "$.ticks",
+          "NumericGreaterThanEquals": 42,
+          "Next": "Finished"
+        }
+      ],
+      "Default": "Wait"
+    },
+    "Finished": {
+      "Type": "Succeed"
+    }
+  }
+}

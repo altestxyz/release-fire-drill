@@ -24,6 +24,8 @@ export interface DrillState {
   taskToken?: string;
   pageVia?: 'step-functions' | 'direct';
   pageTimedOut?: boolean;
+  /** Started by the weekly EventBridge schedule rather than a person. */
+  scheduled?: boolean;
   requests: number;
   errors: { at: string }[];
   alarmAt?: string;
