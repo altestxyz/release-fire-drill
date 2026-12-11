@@ -27,7 +27,10 @@ export interface CheckedBriefing {
 /** Keep only sentences that cite at least one known signal id and nothing unknown. */
 export function checkBriefing(raw: string, signals: Signal[]): CheckedBriefing {
   const known = new Set(signals.map((s) => s.id));
-  const sentences = raw.replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+(?:\s*\[[^\]]+\])*|[^.!?]+$/g) ?? [];
+  // Split after ., ! or ? followed by a space or the end (so "7.1" and "v4.2" stay whole),
+  // keeping any [signal] citations that come right after the full stop.
+  const text = raw.replace(/\s+/g, ' ').trim();
+  const sentences = text.split(/(?<=[.!?](?:\s*\[[a-z0-9-]+\])*)\s+(?=[^\s\[])/);
   const kept: string[] = [];
   const dropped: string[] = [];
   for (const s of sentences.map((x) => x.trim()).filter(Boolean)) {

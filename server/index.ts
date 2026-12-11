@@ -1,31 +1,31 @@
 // Entry point for the Amplify Gen 3 Node.js adapter: listens on HOST/PORT.
 // Requests under /api come here; everything else is the static site in dist/.
+// Locally, SERVE_STATIC=1 also serves dist/ so one command runs the whole app.
 import { serve } from '@hono/node-server';
-import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
-import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
-import { generateText } from 'ai';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { pickProvider } from './ai';
 import { githubCollector, makeApp } from './app';
 import { backendStore, memoryStore } from './store';
 
 const backendUrl = process.env.AMPLIFY_BACKEND_URL;
-const modelId = process.env.BEDROCK_MODEL_ID ?? process.env.AI_MODEL_ID;
-
-const generate = modelId
-  ? async (prompt: string) => {
-    const bedrock = createAmazonBedrock({ region: process.env.BEDROCK_REGION, credentialProvider: fromNodeProviderChain() });
-    const { text, usage } = await generateText({ model: bedrock(modelId), prompt, temperature: 0.2, maxOutputTokens: 300 });
-    console.log(JSON.stringify({ msg: 'briefing', inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }));
-    return text;
-  }
-  : null;
+const ai = pickProvider(process.env);
 
 const app = makeApp({
   store: backendUrl ? backendStore(backendUrl) : memoryStore(),
   collect: githubCollector(process.env.GITHUB_READ_TOKEN),
-  generate,
+  generate: ai?.generate ?? null,
   aiEnabled: process.env.AI_ENABLED !== 'false',
   maxAiCallsPerDay: Number(process.env.MAX_AI_CALLS_PER_DAY ?? 200),
+  slack: {
+    webhookUrl: process.env.SLACK_WEBHOOK_URL,
+    signingSecret: process.env.SLACK_SIGNING_SECRET,
+    appUrl: process.env.AMPLIFY_APP_URL ?? process.env.PUBLIC_APP_URL,
+  },
 });
 
+if (process.env.SERVE_STATIC === '1') {
+  app.use('/*', serveStatic({ root: './dist' }));
+}
+
 serve({ fetch: app.fetch, hostname: process.env.HOST ?? '0.0.0.0', port: Number(process.env.PORT ?? 8787) }, (info) =>
-  console.log(JSON.stringify({ msg: 'listening', port: info.port, backend: Boolean(backendUrl), ai: Boolean(generate) })));
+  console.log(JSON.stringify({ msg: 'listening', url: `http://localhost:${info.port}`, backend: Boolean(backendUrl), ai: ai?.name ?? 'off' })));

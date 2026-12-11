@@ -95,6 +95,7 @@ export default function App() {
         <div className="actions">
           <button onClick={() => setTestsRerun(true)} disabled={testsRerun}>{testsRerun ? 'Tests rerun on this commit' : 'Rerun end-to-end tests on this commit'}</button>
           <button onClick={() => setRunbookFixed(!runbookFixed)}>{runbookFixed ? 'Undo runbook fix' : 'Add refunds to the runbook'}</button>
+          {live.online && <button onClick={() => { void fetch('/api/slack/post', { method: 'POST' }); }}>Post to Slack</button>}
           {live.online && <button onClick={() => { void live.resetDemo(); setTestsRerun(false); setRunbookFixed(false); setAlarmMuted(false); }}>Reset demo</button>}
           <button onClick={() => setAlarmMuted(!alarmMuted)}>{alarmMuted ? 'Unmute the refunds alarm' : 'Mute the refunds alarm'}</button>
         </div>

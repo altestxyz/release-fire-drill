@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { collectGitHub } from '../src/collectors/github';
 import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
 import type { SignoffRow, Store } from './store';
+import { ownerFromAction, verdictMessage, verifySlack } from './slack';
 
 export const ROOM_ID = 'demo-checkout-4-2';
 const GITHUB_SIGNALS = ['e2e', 'late-changes', 'owners-named', 'runbook', 'security', 'size', 'one-way'];
@@ -16,7 +17,13 @@ export interface Deps {
   refreshSeconds?: number;
   maxAiCallsPerDay?: number;
   aiEnabled?: boolean;
+  slack?: { webhookUrl?: string; signingSecret?: string; appUrl?: string; post?: (url: string, body: unknown) => Promise<void> };
 }
+
+const postJson = async (url: string, body: unknown) => {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`Slack answered ${r.status}`);
+};
 
 const DEFAULT_SIGNOFFS: Record<string, boolean> = { checkout: true, payments: false, database: true };
 
@@ -94,6 +101,31 @@ export function makeApp(deps: Deps) {
       console.error(JSON.stringify({ level: 'error', msg: 'bedrock failed', error: String(e) }));
       return c.json(rulesOnly);
     }
+  });
+
+  const slackPost = deps.slack?.post ?? postJson;
+  const summary = (st: Awaited<ReturnType<typeof roomState>>) =>
+    verdictMessage({ release: 'Checkout 4.2 (refunds)', verdict: st.verdict, signoffs: st.signoffs, appUrl: deps.slack?.appUrl });
+
+  /** Post the current verdict to the team's Slack channel. */
+  app.post('/api/slack/post', async (c) => {
+    if (!deps.slack?.webhookUrl) return c.json({ error: 'Slack is not connected' }, 503);
+    await slackPost(deps.slack.webhookUrl, summary(await roomState()));
+    return c.json({ ok: true });
+  });
+
+  /** Slack calls this when someone taps "I'm in" in the channel. */
+  app.post('/api/slack/actions', async (c) => {
+    const raw = await c.req.text();
+    const secret = deps.slack?.signingSecret;
+    if (!secret || !verifySlack(secret, c.req.header('x-slack-request-timestamp'), raw, c.req.header('x-slack-signature'), Math.floor(now().getTime() / 1000))) {
+      return c.json({ error: 'bad signature' }, 401);
+    }
+    const action = ownerFromAction(raw);
+    if (!action) return c.body(null, 200);
+    await deps.store.putSignoff(ROOM_ID, { ownerId: action.ownerId, status: 'IN', updatedAt: now().toISOString() });
+    if (action.responseUrl) await slackPost(action.responseUrl, { replace_original: true, ...summary(await roomState()) });
+    return c.body(null, 200);
   });
 
   return app;

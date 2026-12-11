@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=server-dist/index.mjs --banner:js=\"import { createRequire } from 'module'; const require = createRequire(import.meta.url);\"",
-    "dev:api": "npm run build:server && PORT=8787 node server-dist/index.mjs"
+    "dev:api": "npm run build:server && PORT=8787 node server-dist/index.mjs",
+    "local:claude": "npm run build && SERVE_STATIC=1 AI_PROVIDER=claude-cli PORT=8787 node server-dist/index.mjs"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^5.0.160",
