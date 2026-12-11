@@ -57,11 +57,12 @@ export function ownerFromAction(rawBody: string): { ownerId: string; responseUrl
   return { ownerId: act.value, responseUrl: p.response_url, user: p.user?.username ?? p.user?.name };
 }
 
-export function pageMessage(opts: { drillId: string; onCall: string; errors: number; runbookUrl?: string }) {
+export function pageMessage(opts: { drillId: string; onCall: string; errors: number; runbookUrl?: string; label?: string }) {
+  const label = opts.label ?? opts.drillId;
   return {
-    text: `DRILL: refunds are failing on the practice copy. Paging ${opts.onCall}.`,
+    text: `DRILL (${label}): refunds are failing on the practice copy. Paging ${opts.onCall}.`,
     blocks: [
-      { type: 'section', text: { type: 'mrkdwn', text: `:rotating_light: *DRILL, not a real incident.* Refunds are failing on the practice copy of checkout 4.2 (${opts.errors} failed refunds).\nPaging *${opts.onCall}*, on call.` } },
+      { type: 'section', text: { type: 'mrkdwn', text: `*${label}*\n:rotating_light: *DRILL, not a real incident.* Refunds are failing on the practice copy of checkout 4.2 (${opts.errors} failed refunds).\nPaging *${opts.onCall}*, on call.` } },
       { type: 'actions', elements: [
         { type: 'button', action_id: `page_ack:${opts.drillId}`, value: opts.drillId, style: 'danger', text: { type: 'plain_text', text: "I'm on it" } },
         ...(opts.runbookUrl ? [{ type: 'button', action_id: 'open_runbook', url: opts.runbookUrl, text: { type: 'plain_text', text: 'Open runbook' } }] : []),

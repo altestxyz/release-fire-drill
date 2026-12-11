@@ -32,4 +32,4 @@ export async function cognitoAuth(env: NodeJS.ProcessEnv): Promise<AuthConfig | 
 }
 
 /** Routes that change shared state and so need a judge when sign-in is on. */
-export const PROTECTED = ['/api/drill/start', '/api/drill/stop', '/api/slack/post', '/api/reset-demo', '/api/signoff'];
+export const PROTECTED = ['/api/drill/start', '/api/drill/stop', '/api/slack/post', '/api/reset-demo', '/api/signoff', '/api/reports/import'];

@@ -2,8 +2,8 @@
 import { Hono } from 'hono';
 import { collectGitHub } from '../src/collectors/github';
 import { collectStatus } from '../src/collectors/status';
-import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
-import type { SignoffRow, Store } from './store';
+import { OWNERS, drillLabel, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
+import type { DrillReportRow, SignoffRow, Store } from './store';
 import { ownerFromAction, pageAckFromAction, pageMessage, verdictMessage, verifySlack } from './slack';
 import { reportHtml } from './report';
 import { applyAlarmReading, chainFor, newDrill, tick, type DrillState } from './drill';
@@ -229,7 +229,7 @@ export function makeApp(deps: Deps) {
             .catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'step functions task success failed', error: String(e) })));
         }
         if (ack.responseUrl && (deps.slack?.post || isSlackUrl(ack.responseUrl))) {
-          await slackPost(ack.responseUrl, { replace_original: true, text: `DRILL: ${ack.user ?? 'On-call'} is on it.` }).catch(() => undefined);
+          await slackPost(ack.responseUrl, { replace_original: true, text: `DRILL (${drillLabel(ack.drillId)}): ${ack.user ?? 'On-call'} is on it.` }).catch(() => undefined);
         }
       }
       return c.body(null, 200);
@@ -253,7 +253,7 @@ export function makeApp(deps: Deps) {
     const url = deps.slack?.webhookUrl;
     if (url && (deps.slack?.post || isSlackUrl(url))) {
       const runbook = (await roomState()).signals.find((x) => x.id === 'runbook')?.receipts[0]?.url;
-      await slackPost(url, pageMessage({ drillId: next.id, onCall: 'Priya (week 1 on call)', errors: next.errors.length, runbookUrl: runbook }))
+      await slackPost(url, pageMessage({ drillId: next.id, label: drillLabel(next.id, next.scheduled), onCall: 'Priya (week 1 on call)', errors: next.errors.length, runbookUrl: runbook }))
         .catch(() => { next = { ...next, pageError: 'The Slack page could not be sent.' }; });
     } else {
       next = { ...next, pageError: 'No pager is connected, so nobody could be paged.' };
@@ -289,7 +289,7 @@ export function makeApp(deps: Deps) {
     const urls = deps.aws ? consoleUrls(deps.aws.region) : null;
     return {
       drill: {
-        id: d.id, startedAt: d.startedAt, finishedAt: d.finishedAt ?? null, alarmMuted: d.alarmMuted, requests: d.requests, errors: d.errors.length, paged: Boolean(d.pagedAt),
+        id: d.id, label: drillLabel(d.id, d.scheduled), startedAt: d.startedAt, finishedAt: d.finishedAt ?? null, alarmMuted: d.alarmMuted, requests: d.requests, errors: d.errors.length, paged: Boolean(d.pagedAt),
         alarmSource: d.alarmSource ?? 'rule', alarmVia: d.alarmVia ?? null, pageVia: d.pageVia ?? null,
         workflowUrl: d.execArn && urls ? urls.execution(d.execArn) : null,
         reportUrl: d.finishedAt ? `/api/reports/${d.id}` : null,
@@ -406,7 +406,17 @@ export function makeApp(deps: Deps) {
   });
 
   // ---- drill reports, kept in the app's database ----
-  app.get('/api/reports', async (c) => c.json({ reports: await deps.store.listReports(ROOM_ID, 20) }));
+  app.get('/api/reports', async (c) => c.json({
+    reports: (await deps.store.listReports(ROOM_ID, 20)).map((r) => ({ ...r, label: drillLabel(r.id) })),
+  }));
+
+  /** Bring saved reports across from another environment's database (judge only). */
+  app.post('/api/reports/import', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { reports?: DrillReportRow[] } | null;
+    const rows = (body?.reports ?? []).filter((r) => r && /^drill-[0-9a-z]+$/.test(r.id) && r.finishedAt && r.verdict && r.report).slice(0, 50);
+    for (const r of rows) await deps.store.saveReport({ id: r.id, roomId: ROOM_ID, finishedAt: r.finishedAt, verdict: r.verdict, report: r.report });
+    return c.json({ imported: rows.length });
+  });
 
   app.get('/api/reports/:id', async (c) => {
     const r = await deps.store.getReport(c.req.param('id'));

@@ -5,7 +5,7 @@ import { ClaudeRuns } from './ClaudeRuns';
 
 interface DrillView {
   drill: {
-    id: string; startedAt: string; finishedAt: string | null; alarmMuted: boolean; requests: number; errors: number; paged: boolean;
+    id: string; label?: string; startedAt: string; finishedAt: string | null; alarmMuted: boolean; requests: number; errors: number; paged: boolean;
     alarmSource?: string; workflowUrl?: string | null; reportUrl?: string | null;
   } | null;
   links?: ChainLink[];
@@ -16,7 +16,7 @@ interface DrillView {
 const STATUS_TEXT: Record<string, string> = { ok: 'held', slow: 'slow', broken: 'broke', not_reached: 'never reached', running: 'in progress', waiting: 'waiting' };
 
 /** The live 2 a.m. fire drill. Polls while running; the server advances the drill on each poll. */
-interface ReportRow { id: string; finishedAt: string; verdict: string }
+interface ReportRow { id: string; label?: string; finishedAt: string; verdict: string }
 
 export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; services?: string[] } }) {
   const [view, setView] = useState<DrillView>({ drill: null });
@@ -68,7 +68,8 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
       {error && <p className="rule-note">{error}</p>}
       {view.drill && view.links && (
         <>
-          <p className="rule-note">{running ? `Running for ${elapsed} s: ${view.drill.requests} refund requests sent, ${view.drill.errors} failed.` : `Finished after ${elapsed} s.`}</p>
+          {view.drill.label && <h3 className="drill-label">{view.drill.label}</h3>}
+          <p className="rule-note">{running ? `Running for ${elapsed} s: ${view.drill.requests} refund requests sent, ${view.drill.errors} failed.${view.drill.alarmSource === 'cloudwatch' && !view.links.find((l) => l.id === 'alarm' && l.status === 'ok') ? ' CloudWatch checks the alarm once a minute, so the alarm and the Slack page usually take 1 to 2 minutes.' : ''}` : `Finished after ${elapsed} s.`}</p>
           <ol className="chain">
             {view.links.map((l) => (
               <li key={l.id} className={`link l-${l.status}`}>
@@ -94,7 +95,7 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
           <summary>Past drills ({reports.length})</summary>
           <ul>
             {reports.map((r) => (
-              <li key={r.id}><a href={`/api/reports/${r.id}`} target="_blank" rel="noreferrer">{new Date(r.finishedAt).toLocaleString()}</a> · <strong className={`v-${r.verdict}`}>{r.verdict}</strong></li>
+              <li key={r.id}><a href={`/api/reports/${r.id}`} target="_blank" rel="noreferrer">{r.label ?? new Date(r.finishedAt).toLocaleString()}</a> · <strong className={`v-${r.verdict}`}>{r.verdict}</strong></li>
             ))}
           </ul>
         </details>

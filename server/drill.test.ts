@@ -60,7 +60,7 @@ describe('live fire drill', () => {
     let v: any;
     for (let i = 0; i < 3; i++) { h.advance(3000); v = await h.poll(); }
     expect(v.links[0]).toMatchObject({ id: 'alarm', status: 'ok', atSeconds: 9 });
-    expect(h.posts[0].body.text).toMatch(/DRILL: refunds are failing/);
+    expect(h.posts[0].body.text).toMatch(/DRILL \(Drill of Fri, Jan 15, 3:40 PM PT\): refunds are failing/);
     expect(v.links[1].status).toBe('running');
     h.advance(42_000);
     expect((await h.ack(s.drill.id)).status).toBe(200);
@@ -189,7 +189,7 @@ describe('fire drill with SNS and Step Functions', () => {
     const list: any = await (await h.app.request('/api/reports')).json();
     expect(list.reports[0]).toMatchObject({ id: s.drill.id, verdict: 'HOLD' });
     const html = await (await h.app.request(`/api/reports/${s.drill.id}`)).text();
-    expect(html).toMatch(/Fire drill report/);
+    expect(html).toMatch(/Drill of Fri, Jan 15/);
     expect(html).toMatch(/by Step Functions/);
   });
 
@@ -245,5 +245,13 @@ describe('scheduled drill', () => {
     const v = await (await h.app.request('/api/drill')).json() as any;
     expect(v.drill.errors).toBeGreaterThanOrEqual(7);
     expect(v.links[0].status).toBe('ok');
+  });
+});
+
+describe('drill names', () => {
+  it('names a drill by its start time in Pacific, the same everywhere', async () => {
+    const { drillLabel } = await import('../src/engine/drillLabel');
+    expect(drillLabel('drill-' + new Date('2026-12-11T23:00:05Z').getTime().toString(36), true)).toBe('Scheduled drill of Fri, Dec 11, 3:00 PM PT');
+    expect(drillLabel('manual-x')).toBe('manual-x');
   });
 });
