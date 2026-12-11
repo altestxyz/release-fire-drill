@@ -69,6 +69,21 @@
         "cloudwatch:SetAlarmState"
       ],
       "Resource": "arn:aws:cloudwatch:us-east-2:434504868986:alarm:fire-drill-refund-errors"
+    },
+    {
+      "Sid": "VerdictAlerts",
+      "Effect": "Allow",
+      "Action": "sns:Publish",
+      "Resource": "arn:aws:sns:us-east-2:434504868986:fire-drill-alerts"
+    },
+    {
+      "Sid": "DrillWorkflow",
+      "Effect": "Allow",
+      "Action": [
+        "states:StartExecution",
+        "states:SendTaskSuccess"
+      ],
+      "Resource": "arn:aws:states:us-east-2:434504868986:stateMachine:fire-drill"
     }
   ]
 }
