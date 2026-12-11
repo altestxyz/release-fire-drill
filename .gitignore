@@ -28,3 +28,9 @@ dist-ssr
 amplify_outputs*
 amplifyconfiguration*
 .npm
+
+# Amplify Gen 3
+/.amplify/
+.secrets/
+amplify.local.json
+server-dist/

@@ -67,6 +67,19 @@ describe('change safety', () => {
 });
 
 describe('collectGitHub', () => {
+  it('a rate-limited file read turns that signal grey, not red', async () => {
+    const fake = async (url: string) => {
+      const ok = (b: unknown) => ({ ok: true, status: 200, json: async () => b, text: async () => String(b) });
+      if (url.includes('/contents/')) return { ok: false, status: 403, json: async () => ({}), text: async () => '' };
+      if (url.includes('/actions/runs')) return ok({ workflow_runs: [] });
+      if (url.includes('/compare/')) return ok({ files: [], commits: [] });
+      return ok([]);
+    };
+    const s = await collectGitHub({ repo: 'o/r', baseRef: 'a', headRef: 'b', feature: 'refunds', runbookPath: 'r.md', fetch: fake });
+    expect(s.find((x) => x.id === 'owners-named')?.colour).toBe('grey');
+    expect(s.find((x) => x.id === 'runbook')?.colour).toBe('grey');
+  });
+
   it('maps recorded responses into 7 signals and sends the token', async () => {
     const seen: string[] = [];
     const respond = (body: unknown, ok = true) => ({ ok, status: ok ? 200 : 404, json: async () => body, text: async () => String(body) });

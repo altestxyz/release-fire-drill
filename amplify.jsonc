@@ -1,0 +1,15 @@
+// Amplify Gen 3 app settings. Written following the aws-amplify (v3) skill from the AWS Agent Toolkit.
+{
+  "name": "REPLACE_WITH_APP_NAME",
+  "deploy": {
+    "install": "npm ci",
+    // Builds the site (dist/) and the /api server, then the Node.js adapter packages both.
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint server-dist/index.mjs --route /api --static-dir dist",
+    "output_directory": ".amplify"
+  },
+  "backend": {},
+  "env": {
+    "preview": {},
+    "production": {}
+  }
+}

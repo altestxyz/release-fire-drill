@@ -29,24 +29,31 @@ the next safe time. The logic lives in [`src/engine`](src/engine) and is covered
 
 ```bash
 npm install
-npm test        # rules engine tests
-npm run dev     # web app on http://localhost:5173
-npx ampx sandbox  # optional: personal Amplify backend (needs AWS credentials)
+npm test          # rules engine, GitHub readers and API tests
+npm run dev:api   # the /api server on :8787 (memory store, no AI)
+npm run dev       # the page on http://localhost:5173, proxying /api
 ```
 
-## Stack
+## How it is built
 
-- AWS Amplify Hosting (React single-page app)
-- Amplify Auth with guest access (Amazon Cognito identity pool)
-- Amplify Data with real-time subscriptions (AWS AppSync, Amazon DynamoDB)
-- Amplify Functions (AWS Lambda) for signal collectors, rules and the drill runner (in progress)
-- Amazon Bedrock for briefings and the fix agent (in progress)
-- Sample service: [fire-drill-demo-shop](https://github.com/altestxyz/fire-drill-demo-shop)
+Built with AWS Amplify Gen 3, following the `aws-amplify` (v3) skill from the AWS Agent Toolkit.
+
+| Part | Service | Real or simulated |
+|---|---|---|
+| Page and `/api` server | Amplify Gen 3 hosting with the Node.js adapter | Real |
+| Shared roll call, GitHub snapshot, briefing cache, AI spend counter | Amplify Gen 3 backend (managed Postgres), reached as `service_role` with the deployment's own role, no keys | Real |
+| Briefing and runbook check | Amazon Bedrock through an Amplify `bedrock` integration pinned to one model | Real |
+| Tests on the exact commit, late changes, owners, runbook, security alerts, size, one-way migrations | GitHub API on the sample shop | Real |
+| Incidents, on-call rota, error budget, other teams' releases | Seeded data behind the same signal shape | Simulated, labelled in the app |
+| Keep-alive and refresh | GitHub Actions schedule | Real |
+
+Gen 3 has no realtime subscriptions, so open pages poll `/api/room` every 3 seconds.
 
 ## Running cost
 
 To be measured and published before submission. Target: under one cent per
-readiness check, and about $0.15 to $0.40 per live drill.
+readiness briefing (cached per signal state, capped at 200 AI calls a day, off
+switch `AI_ENABLED=false`).
 
 ## Licence
 

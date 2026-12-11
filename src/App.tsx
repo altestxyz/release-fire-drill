@@ -4,7 +4,7 @@ import {
   type ChainLink, type HourSlot, type Signal, type SignalGroup, type Verdict,
 } from './engine';
 import './App.css';
-import { hasBackend, useLiveRoom } from './live';
+import { useLive } from './live';
 
 const GROUPS: { id: SignalGroup; title: string }[] = [
   { id: 'health', title: 'Is production healthy right now?' },
@@ -19,23 +19,31 @@ const VERDICT_TEXT: Record<Verdict, string> = { GO: 'GO', HOLD: 'HOLD', CANT_TEL
 const fmt = (d: Date, opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: DEMO_TZ, ...opts }).format(d);
 
 export default function App() {
-  const [signedIn, setSignedIn] = useState<Record<string, boolean>>({ checkout: true, payments: false, database: true });
+  const live = useLive();
+  const [localSignedIn, setLocalSignedIn] = useState<Record<string, boolean>>({ checkout: true, payments: false, database: true });
+  // Online, the roll call is shared by everyone viewing the room; offline it is local.
+  const signedIn = live.online && live.room ? live.room.signoffs : localSignedIn;
+  const setSignedIn = (next: Record<string, boolean>) => {
+    if (live.online) {
+      for (const id of Object.keys(next)) if (next[id] !== signedIn[id]) void live.setSignoff(id, next[id]);
+    } else setLocalSignedIn(next);
+  };
   const [testsRerun, setTestsRerun] = useState(false);
   const [runbookFixed, setRunbookFixed] = useState(false);
   const [alarmMuted, setAlarmMuted] = useState(false);
   const [booked, setBooked] = useState<HourSlot | null>(null);
 
-  const live = useLiveRoom();
+  const liveSignals = live.online ? live.room?.signals : undefined;
   const signals = useMemo<Signal[]>(() => initialSignals(signedIn).map((seed) => {
-    // Live GitHub-backed signals replace the seeded ones once the backend has read them.
-    const s = (seed.source === 'real' && live.signals?.find((l) => l.id === seed.id && l.id !== 'owners-in')) || seed;
+    // Live signals from the server (GitHub, shared roll call) replace the seeded ones when online.
+    const s = liveSignals?.find((l) => l.id === seed.id) ?? seed;
     if (testsRerun && (s.id === 'e2e' || s.id === 'late-changes')) {
       return { ...s, colour: 'green', detail: s.id === 'e2e' ? 'Passed on this exact commit, nothing skipped.' : 'No commits since the last full run.' };
     }
     if (runbookFixed && s.id === 'runbook') return { ...s, colour: 'green', detail: 'runbooks/checkout.md now covers refunds.' };
     if (alarmMuted && s.id === 'alarms') return { ...s, colour: 'amber', detail: 'The refunds error alarm is muted. Nobody will be told.' };
     return s;
-  }), [signedIn, testsRerun, runbookFixed, alarmMuted, live.signals]);
+  }), [signedIn, testsRerun, runbookFixed, alarmMuted, liveSignals]);
 
   const result = decide(signals);
   const count = tally(signals);
@@ -57,7 +65,7 @@ export default function App() {
       <header className={`verdict v-${result.verdict}`}>
         <div className="meta">
           <span className="demo-badge">Demo team · no sign-up</span>{' '}
-          <span className="demo-badge">{live.signals ? `Live from GitHub${live.updatedAt ? ` · updated ${new Date(live.updatedAt).toLocaleTimeString()}` : ''}` : hasBackend ? 'Connecting…' : 'Offline demo data'}</span>
+          <span className="demo-badge">{live.online ? `Live${live.room?.fetchedAt ? ` · GitHub read ${new Date(live.room.fetchedAt).toLocaleTimeString()}` : ''}${live.room?.stale ? ' (stale)' : ''}` : 'Offline demo data'}</span>
           <h1>Checkout release 4.2 <small>adds refunds</small></h1>
           <p>{fmt(DEMO_NOW, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} Pacific</p>
         </div>
@@ -71,7 +79,7 @@ export default function App() {
         <h2>{result.verdict === 'GO' ? 'Why GO' : 'Why not yet'}</h2>
         <ul>{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         {result.watch.length > 0 && (<><h3>Watch</h3><ul>{result.watch.map((r) => <li key={r}>{r}</li>)}</ul></>)}
-        {live.briefing && <p className="briefing"><strong>AI briefing:</strong> {live.briefing}</p>}
+        {live.briefing && <p className="briefing"><strong>{live.briefingSource === 'rules' ? 'Summary' : 'AI briefing'}:</strong> {live.briefing}</p>}
         <p className="rule-note">Fixed rules decide the verdict. AI only explains it, and any sentence without a receipt is removed.</p>
       </section>
 
@@ -87,6 +95,7 @@ export default function App() {
         <div className="actions">
           <button onClick={() => setTestsRerun(true)} disabled={testsRerun}>{testsRerun ? 'Tests rerun on this commit' : 'Rerun end-to-end tests on this commit'}</button>
           <button onClick={() => setRunbookFixed(!runbookFixed)}>{runbookFixed ? 'Undo runbook fix' : 'Add refunds to the runbook'}</button>
+          {live.online && <button onClick={() => { void live.resetDemo(); setTestsRerun(false); setRunbookFixed(false); setAlarmMuted(false); }}>Reset demo</button>}
           <button onClick={() => setAlarmMuted(!alarmMuted)}>{alarmMuted ? 'Unmute the refunds alarm' : 'Mute the refunds alarm'}</button>
         </div>
       </section>

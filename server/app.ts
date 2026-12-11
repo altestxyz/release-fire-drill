@@ -1,0 +1,111 @@
+// The /api routes. Fixed rules decide; Bedrock only writes the briefing.
+import { Hono } from 'hono';
+import { collectGitHub } from '../src/collectors/github';
+import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
+import type { SignoffRow, Store } from './store';
+
+export const ROOM_ID = 'demo-checkout-4-2';
+const GITHUB_SIGNALS = ['e2e', 'late-changes', 'owners-named', 'runbook', 'security', 'size', 'one-way'];
+
+export interface Deps {
+  store: Store;
+  collect: () => Promise<Signal[]>;
+  /** Returns raw model text, or null when AI is unavailable. */
+  generate: ((prompt: string) => Promise<string>) | null;
+  now?: () => Date;
+  refreshSeconds?: number;
+  maxAiCallsPerDay?: number;
+  aiEnabled?: boolean;
+}
+
+const DEFAULT_SIGNOFFS: Record<string, boolean> = { checkout: true, payments: false, database: true };
+
+export function makeApp(deps: Deps) {
+  const now = deps.now ?? (() => new Date());
+  const refresh = (deps.refreshSeconds ?? 300) * 1000;
+  const app = new Hono();
+
+  /** GitHub signals, refreshed at most every few minutes and shared by all visitors. */
+  async function liveSignals(): Promise<{ signals: Signal[]; fetchedAt: string | null; stale: boolean }> {
+    const snap = await deps.store.getSnapshot(ROOM_ID);
+    if (snap && now().getTime() - new Date(snap.fetchedAt).getTime() < refresh) return { ...snap, stale: false };
+    try {
+      const signals = await deps.collect();
+      const fresh = { signals, fetchedAt: now().toISOString() };
+      await deps.store.putSnapshot(ROOM_ID, fresh);
+      return { ...fresh, stale: false };
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', msg: 'github collect failed', error: String(e) }));
+      return snap ? { ...snap, stale: true } : { signals: [], fetchedAt: null, stale: true };
+    }
+  }
+
+  async function roomState() {
+    const [live, rows] = await Promise.all([liveSignals(), deps.store.getSignoffs(ROOM_ID)]);
+    const signedIn = { ...DEFAULT_SIGNOFFS };
+    for (const r of rows) signedIn[r.ownerId] = r.status === 'IN';
+    const byId = new Map(live.signals.map((s) => [s.id, s]));
+    const signals = initialSignals(signedIn).map((seed) => {
+      if (!GITHUB_SIGNALS.includes(seed.id)) return seed;
+      const l = byId.get(seed.id);
+      if (l) return l;
+      return { ...seed, colour: 'grey' as const, detail: 'Could not read GitHub just now.' };
+    });
+    return { roomId: ROOM_ID, signals, verdict: decide(signals), signoffs: signedIn, fetchedAt: live.fetchedAt, stale: live.stale };
+  }
+
+  app.get('/api/health', (c) => c.json({ ok: true }));
+
+  app.get('/api/room', async (c) => c.json(await roomState()));
+
+  app.post('/api/signoff', async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { ownerId?: unknown; status?: unknown };
+    const ownerId = String(body.ownerId ?? '');
+    const status = body.status === 'IN' ? 'IN' : body.status === 'CONCERN' ? 'CONCERN' : 'WAITING';
+    if (!OWNERS.some((o) => o.id === ownerId)) return c.json({ error: 'Unknown owner' }, 400);
+    const row: SignoffRow = { ownerId, status, updatedAt: now().toISOString() };
+    await deps.store.putSignoff(ROOM_ID, row);
+    return c.json(await roomState());
+  });
+
+  app.post('/api/reset-demo', async (c) => {
+    await deps.store.clearSignoffs(ROOM_ID);
+    return c.json(await roomState());
+  });
+
+  app.post('/api/briefing', async (c) => {
+    const state = await roomState();
+    const release = 'Checkout 4.2 (refunds)';
+    const key = briefingKey(release, state.signals);
+    const cached = await deps.store.getBriefing(key);
+    if (cached) return c.json({ text: cached, source: 'cache' });
+    const rulesOnly = { text: `Rules-only summary: ${state.verdict.reasons.slice(0, 3).join(' ')}`, source: 'rules' };
+    const day = now().toISOString().slice(0, 10);
+    if (!deps.generate || deps.aiEnabled === false) return c.json(rulesOnly);
+    if ((await deps.store.getAiCalls(day)) >= (deps.maxAiCallsPerDay ?? 200)) return c.json({ ...rulesOnly, capped: true });
+    await deps.store.countAiCall(day);
+    try {
+      const raw = await deps.generate(briefingPrompt(release, state.verdict, state.signals));
+      const checked = checkBriefing(raw, state.signals);
+      if (checked.kept === 0) return c.json(rulesOnly);
+      await deps.store.putBriefing(key, checked.text);
+      return c.json({ text: checked.text, source: 'ai', dropped: checked.dropped.length });
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', msg: 'bedrock failed', error: String(e) }));
+      return c.json(rulesOnly);
+    }
+  });
+
+  return app;
+}
+
+export function githubCollector(token?: string) {
+  return () => collectGitHub({
+    repo: process.env.SHOP_REPO ?? 'altestxyz/fire-drill-demo-shop',
+    baseRef: process.env.SHOP_BASE_REF ?? 'release-4.1',
+    headRef: process.env.SHOP_HEAD_REF ?? 'main',
+    feature: 'refunds',
+    runbookPath: 'runbooks/checkout.md',
+    token,
+  });
+}

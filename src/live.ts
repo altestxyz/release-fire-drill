@@ -1,52 +1,76 @@
-// Connects the page to the Amplify backend when it is deployed.
-// Without amplify_outputs.json (local dev, or a failed backend deploy) the page
-// keeps working on its built-in demo data.
+// Talks to the app's own /api server. Amplify Gen 3 has no realtime
+// subscriptions, so the page polls every few seconds; an owner's "I'm in" tap
+// shows on every open screen within about 3 seconds.
+// If /api is unreachable (plain static hosting, local dev without the server),
+// the page keeps working on its built-in demo data.
 
-import { useEffect, useState } from 'react';
-import type { Signal } from './engine';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Signal, VerdictResult } from './engine';
 
-const outputs = import.meta.glob('../amplify_outputs.json', { eager: true, import: 'default' });
-const config = Object.values(outputs)[0] as Record<string, unknown> | undefined;
-
-export const ROOM_ID = 'demo-checkout-4-2';
-export const hasBackend = Boolean(config);
-
-export interface LiveRoom {
-  signals: Signal[] | null;
-  updatedAt: string | null;
-  briefing: string | null;
-  error: string | null;
+export interface RoomState {
+  signals: Signal[];
+  verdict: VerdictResult;
+  signoffs: Record<string, boolean>;
+  fetchedAt: string | null;
+  stale: boolean;
 }
 
-export function useLiveRoom(): LiveRoom {
-  const [state, setState] = useState<LiveRoom>({ signals: null, updatedAt: null, briefing: null, error: null });
-  useEffect(() => {
-    if (!config) return;
-    let unsub: (() => void) | undefined;
-    (async () => {
-      try {
-        const { Amplify } = await import('aws-amplify');
-        const { generateClient } = await import('aws-amplify/data');
-        type Schema = import('../amplify/data/resource').Schema;
-        Amplify.configure(config);
-        const client = generateClient<Schema>();
-        const apply = (room: { signalsJson?: unknown; updatedAt?: string | null; briefing?: string | null } | null | undefined) => {
-          if (!room?.signalsJson) return;
-          const raw = typeof room.signalsJson === 'string' ? room.signalsJson : JSON.stringify(room.signalsJson);
-          setState((s) => ({ ...s, signals: JSON.parse(raw) as Signal[], updatedAt: room.updatedAt ?? null, briefing: room.briefing ?? s.briefing }));
-        };
-        const sub = client.models.Room.observeQuery({ filter: { id: { eq: ROOM_ID } } }).subscribe({
-          next: ({ items }) => apply(items[0]),
-          error: (e: unknown) => setState((s) => ({ ...s, error: String(e) })),
-        });
-        unsub = () => sub.unsubscribe();
-        const b = await client.queries.getBriefing({ roomId: ROOM_ID });
-        if (b.data) setState((s) => ({ ...s, briefing: b.data ?? null }));
-      } catch (e) {
-        setState((s) => ({ ...s, error: String(e) }));
-      }
-    })();
-    return () => unsub?.();
+export interface Live {
+  room: RoomState | null;
+  online: boolean;
+  briefing: string | null;
+  briefingSource: string | null;
+  setSignoff: (ownerId: string, inRoom: boolean) => Promise<void>;
+  resetDemo: () => Promise<void>;
+}
+
+const POLL_MS = 3000;
+
+export function useLive(): Live {
+  const [room, setRoom] = useState<RoomState | null>(null);
+  const [online, setOnline] = useState(false);
+  const [briefing, setBriefing] = useState<string | null>(null);
+  const [briefingSource, setBriefingSource] = useState<string | null>(null);
+  const lastKey = useRef('');
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/room', { cache: 'no-store' });
+      if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error(String(r.status));
+      const data = (await r.json()) as RoomState;
+      setRoom(data);
+      setOnline(true);
+    } catch {
+      setOnline(false);
+    }
   }, []);
-  return state;
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, POLL_MS);
+    return () => clearInterval(t);
+  }, [load]);
+
+  // Ask for a briefing whenever the set of signal colours changes (cached server-side).
+  useEffect(() => {
+    if (!room) return;
+    const key = room.signals.map((s) => `${s.id}:${s.colour}`).join('|');
+    if (key === lastKey.current) return;
+    lastKey.current = key;
+    fetch('/api/briefing', { method: 'POST' })
+      .then((r) => r.json())
+      .then((b: { text: string; source: string }) => { setBriefing(b.text); setBriefingSource(b.source); })
+      .catch(() => undefined);
+  }, [room]);
+
+  const post = useCallback(async (path: string, body?: unknown) => {
+    const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}) });
+    if (r.ok) setRoom((await r.json()) as RoomState);
+  }, []);
+
+  return {
+    room, online, briefing, briefingSource,
+    setSignoff: (ownerId, inRoom) => post('/api/signoff', { ownerId, status: inRoom ? 'IN' : 'WAITING' }),
+    resetDemo: () => post('/api/reset-demo'),
+  };
 }

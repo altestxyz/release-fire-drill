@@ -112,6 +112,8 @@ export function oneWaySignal(files: { filename: string }[]): Signal {
   return { ...s, colour: 'green', detail: `${ups.length} migration${ups.length > 1 ? 's' : ''}, each with a way back.`, receipts: [] };
 }
 
+const FAILED = Symbol('failed');
+
 type Fetch = (url: string, init?: { headers?: Record<string, string> }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown>; text(): Promise<string> }>;
 
 /** Fetch and map all GitHub signals for one release (base tag .. head branch). Runs server-side with a read-only token. */
@@ -125,10 +127,14 @@ export async function collectGitHub(opts: { repo: string; baseRef: string; headR
     const r = await f(`${api}${path}`, { headers });
     return r.ok ? ((await r.json()) as T) : null;
   };
-  const raw = async (path: string): Promise<string | null> => {
+  /** File text; null if the file does not exist; FAILED if GitHub could not be read (rate limit, outage). */
+  const raw = async (path: string): Promise<string | null | typeof FAILED> => {
     const r = await f(`${api}/contents/${path}?ref=${opts.headRef}`, { headers: { ...headers, accept: 'application/vnd.github.raw' } });
-    return r.ok ? r.text() : null;
+    if (r.ok) return r.text();
+    return r.status === 404 ? null : FAILED;
   };
+  const unreadable = (id: string, group: Signal['group'], title: string): Signal =>
+    ({ id, group, title, colour: 'grey', stopTheLine: false, source: 'real', detail: 'Could not read GitHub just now.', receipts: [] });
 
   const [compare, runs, commits, codeowners, runbook, runbookCommits, alerts] = await Promise.all([
     get<{ files: { filename: string; changes: number }[]; commits: Commit[] }>(`/compare/${opts.baseRef}...${opts.headRef}`),
@@ -145,8 +151,9 @@ export async function collectGitHub(opts: { repo: string; baseRef: string; headR
   return [
     e2eSignal(headSha, runList),
     lateChangesSignal(commits ?? [], runList),
-    ownersSignal(codeowners, files.map((x) => x.filename), `${web}/blob/${opts.headRef}/.github/CODEOWNERS`),
-    runbookSignal({ path: opts.runbookPath, content: runbook, lastEdited: runbookCommits?.[0]?.commit.committer.date ?? null, feature: opts.feature, now: opts.now ?? new Date(), url: `${web}/blob/${opts.headRef}/${opts.runbookPath}` }),
+    codeowners === FAILED ? unreadable('owners-named', 'people', 'Owners named')
+      : ownersSignal(codeowners, files.map((x) => x.filename), `${web}/blob/${opts.headRef}/.github/CODEOWNERS`),
+    runbook === FAILED ? unreadable('runbook', 'people', 'Runbook exists and is current') : runbookSignal({ path: opts.runbookPath, content: runbook, lastEdited: runbookCommits?.[0]?.commit.committer.date ?? null, feature: opts.feature, now: opts.now ?? new Date(), url: `${web}/blob/${opts.headRef}/${opts.runbookPath}` }),
     securitySignal(alerts, `${web}/security/dependabot`),
     sizeSignal(files, `${web}/compare/${opts.baseRef}...${opts.headRef}`),
     oneWaySignal(files),
