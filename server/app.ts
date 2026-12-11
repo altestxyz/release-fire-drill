@@ -5,7 +5,8 @@ import { collectStatus } from '../src/collectors/status';
 import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
 import type { SignoffRow, Store } from './store';
 import { ownerFromAction, pageAckFromAction, pageMessage, verdictMessage, verifySlack } from './slack';
-import { chainFor, newDrill, tick } from './drill';
+import { applyAlarmReading, chainFor, newDrill, tick, type DrillState } from './drill';
+import { alarmSignal, type AlarmPort, type AlarmReading } from './cloudwatch';
 
 export const ROOM_ID = 'demo-checkout-4-2';
 const GITHUB_SIGNALS = ['e2e', 'late-changes', 'owners-named', 'runbook', 'security', 'size', 'one-way', 'rollback', 'recent-release', 'status-pages'];
@@ -19,6 +20,8 @@ export interface Deps {
   refreshSeconds?: number;
   maxAiCallsPerDay?: number;
   aiEnabled?: boolean;
+  /** A real CloudWatch alarm; without one the drill uses its built-in alarm rule. */
+  alarm?: AlarmPort | null;
   slack?: { webhookUrl?: string; signingSecret?: string; appUrl?: string; post?: (url: string, body: unknown) => Promise<void> };
 }
 
@@ -54,12 +57,29 @@ export function makeApp(deps: Deps) {
     }
   }
 
+  /** The alarm card reads CloudWatch at most every 30 seconds. */
+  let alarmCache: { at: number; signal: Signal } | null = null;
+  async function alarmCard(): Promise<Signal | null> {
+    if (!deps.alarm) return null;
+    if (alarmCache && now().getTime() - alarmCache.at < 30_000) return alarmCache.signal;
+    let signal: Signal;
+    try {
+      signal = alarmSignal(await deps.alarm.read());
+    } catch (e) {
+      console.error(JSON.stringify({ level: 'error', msg: 'cloudwatch read failed', error: String(e) }));
+      signal = alarmSignal(null, true);
+    }
+    alarmCache = { at: now().getTime(), signal };
+    return signal;
+  }
+
   async function roomState() {
-    const [live, rows] = await Promise.all([liveSignals(), deps.store.getSignoffs(ROOM_ID)]);
+    const [live, rows, alarm] = await Promise.all([liveSignals(), deps.store.getSignoffs(ROOM_ID), alarmCard()]);
     const signedIn = { ...DEFAULT_SIGNOFFS };
     for (const r of rows) signedIn[r.ownerId] = r.status === 'IN';
     const byId = new Map(live.signals.map((s) => [s.id, s]));
     const signals = initialSignals(signedIn).map((seed) => {
+      if (seed.id === 'alarms' && alarm) return alarm;
       if (!GITHUB_SIGNALS.includes(seed.id)) return seed;
       const l = byId.get(seed.id);
       if (l) return l;
@@ -179,7 +199,19 @@ export function makeApp(deps: Deps) {
     if (existing && !existing.finishedAt && now().getTime() - new Date(existing.startedAt).getTime() < 10 * 60_000) {
       return c.json({ error: 'A drill is already running' }, 409);
     }
-    const d = newDrill(`drill-${now().getTime().toString(36)}`, now(), body.alarmMuted === true);
+    const muted = body.alarmMuted === true;
+    let d = newDrill(`drill-${now().getTime().toString(36)}`, now(), muted, deps.alarm ? 'cloudwatch' : 'rule');
+    if (deps.alarm) {
+      try {
+        await deps.alarm.setActions(!muted);
+        await deps.alarm.reset();
+        d = { ...d, startedAt: now().toISOString() };
+      } catch (e) {
+        console.error(JSON.stringify({ level: 'error', msg: 'cloudwatch set actions failed', error: String(e) }));
+        d = { ...d, alarmSource: 'rule', alarmNote: '(CloudWatch could not be reached, so the built-in alarm rule was used.)' };
+      }
+    }
+    alarmCache = null;
     await deps.store.putDrill(ROOM_ID, d);
     return c.json(await drillView());
   });
@@ -188,7 +220,19 @@ export function makeApp(deps: Deps) {
     const d = await deps.store.getDrill(ROOM_ID);
     if (d && !d.finishedAt) {
       const { state, events } = tick(d, now());
-      let next = state;
+      let next: DrillState = state;
+      if (next.alarmSource === 'cloudwatch' && deps.alarm && !next.finishedAt) {
+        try {
+          await deps.alarm.recordErrors(next.errors.length - d.errors.length);
+          const reading: AlarmReading | null = await deps.alarm.read();
+          const r = applyAlarmReading(next, reading, now());
+          next = r.state;
+          if (r.fired) events.push('alarm');
+        } catch (e) {
+          console.error(JSON.stringify({ level: 'error', msg: 'cloudwatch drill step failed', error: String(e) }));
+          next = { ...next, alarmSource: 'rule', alarmNote: '(CloudWatch could not be reached, so the built-in alarm rule took over.)' };
+        }
+      }
       if (events.includes('alarm')) {
         next = { ...next, pagedAt: now().toISOString() };
         const url = deps.slack?.webhookUrl;
@@ -200,12 +244,15 @@ export function makeApp(deps: Deps) {
           next = { ...next, pageError: 'No pager is connected, so nobody could be paged.' };
         }
       }
+      if (next.finishedAt && next.alarmMuted && deps.alarm) await deps.alarm.setActions(true).catch(() => undefined);
       await deps.store.putDrill(ROOM_ID, next);
     }
     return c.json(await drillView());
   });
 
   app.post('/api/drill/stop', async (c) => {
+    if (deps.alarm) await deps.alarm.setActions(true).catch(() => undefined);
+    alarmCache = null;
     await deps.store.putDrill(ROOM_ID, null);
     return c.json({ drill: null });
   });

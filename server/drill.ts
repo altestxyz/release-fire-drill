@@ -12,6 +12,11 @@ export interface DrillState {
   fault: Fault;
   startedAt: string;
   alarmMuted: boolean;
+  /** 'cloudwatch' when a real CloudWatch alarm decides; 'rule' for the built-in fallback. */
+  alarmSource?: 'cloudwatch' | 'rule';
+  /** CloudWatch saw the alarm go off while its actions were muted. */
+  mutedAlarmAt?: string;
+  alarmNote?: string;
   requests: number;
   errors: { at: string }[];
   alarmAt?: string;
@@ -27,7 +32,9 @@ export const ALARM_ERRORS = 3;
 export const ALARM_WINDOW_MS = 60_000;
 /** A page nobody acknowledges within this long is a broken link. */
 export const PAGE_TIMEOUT_MS = 5 * 60_000;
-/** Without paging set up (no Slack), the drill shows the page as broken after this long. */
+/** CloudWatch evaluates once a minute, so a real alarm gets longer before a muted drill is graded. */
+export const CW_MUTED_DEADLINE_MS = 4 * 60_000;
+export const RULE_MUTED_DEADLINE_MS = 2 * ALARM_WINDOW_MS;
 
 // ---- the practice copy: the sample shop's 4.2 refund logic, with the drill's fault switch ----
 const PRICES: Record<string, number> = { mug: 1200, tee: 2500, sticker: 300 };
@@ -37,8 +44,15 @@ export function practiceRefund(fault: Fault | null, orderTotal = PRICES.tee, amo
   return { refunded: amount };
 }
 
-export function newDrill(id: string, now: Date, alarmMuted: boolean): DrillState {
-  return { id, fault: 'REFUNDS_ERRORS', startedAt: now.toISOString(), alarmMuted, requests: 0, errors: [] };
+export function newDrill(id: string, now: Date, alarmMuted: boolean, alarmSource: 'cloudwatch' | 'rule' = 'rule'): DrillState {
+  return { id, fault: 'REFUNDS_ERRORS', startedAt: now.toISOString(), alarmMuted, alarmSource, requests: 0, errors: [] };
+}
+
+/** Apply a CloudWatch alarm reading: it fires the drill's alarm only if it changed to ALARM after the drill started. */
+export function applyAlarmReading(d: DrillState, r: { state: string; actionsEnabled: boolean; updatedAt: string } | null, now: Date): { state: DrillState; fired: boolean } {
+  if (!r || d.alarmAt || r.state !== 'ALARM' || new Date(r.updatedAt).getTime() < new Date(d.startedAt).getTime()) return { state: d, fired: false };
+  if (!r.actionsEnabled) return { state: d.mutedAlarmAt ? d : { ...d, mutedAlarmAt: now.toISOString() }, fired: false };
+  return { state: { ...d, alarmAt: now.toISOString() }, fired: true };
 }
 
 /** One tick: send a request to the practice copy, then evaluate the alarm rule. Returns events to act on. */
@@ -52,12 +66,12 @@ export function tick(d: DrillState, now: Date): { state: DrillState; events: ('a
     s.errors.push({ at: now.toISOString() });
   }
   const recent = s.errors.filter((e) => now.getTime() - new Date(e.at).getTime() <= ALARM_WINDOW_MS);
-  if (!s.alarmAt && !s.alarmMuted && recent.length >= ALARM_ERRORS) {
+  if (s.alarmSource !== 'cloudwatch' && !s.alarmAt && !s.alarmMuted && recent.length >= ALARM_ERRORS) {
     s.alarmAt = now.toISOString();
     events.push('alarm');
   }
   const started = new Date(s.startedAt).getTime();
-  const alarmDeadline = started + 2 * ALARM_WINDOW_MS;
+  const alarmDeadline = started + (s.alarmSource === 'cloudwatch' ? CW_MUTED_DEADLINE_MS : RULE_MUTED_DEADLINE_MS);
   const pageDeadline = s.pagedAt ? new Date(s.pagedAt).getTime() + PAGE_TIMEOUT_MS : Infinity;
   if ((s.alarmMuted && now.getTime() > alarmDeadline) || (s.pagedAt && !s.pageAckAt && now.getTime() > pageDeadline) || s.pageAckAt || s.pageError) {
     s.finishedAt = now.toISOString();
@@ -77,11 +91,18 @@ export function chainFor(d: DrillState, signals: Signal[], aiAvailable: boolean)
   const done = Boolean(d.finishedAt);
   const t = (to?: string) => secs(d.startedAt, to);
 
+  const cw = d.alarmSource === 'cloudwatch';
+  const which = cw ? 'CloudWatch alarm' : 'Refund errors alarm';
+  const note = d.alarmNote ? ` ${d.alarmNote}` : '';
   const alarm: ChainLink = d.alarmAt
-    ? { id: 'alarm', title: 'Alarm fires', status: 'ok', atSeconds: t(d.alarmAt), detail: `Refund errors alarm fired after ${t(d.alarmAt)} s (${d.errors.length} failed refunds).` }
+    ? { id: 'alarm', title: 'Alarm fires', status: 'ok', atSeconds: t(d.alarmAt), detail: `${which} fired after ${t(d.alarmAt)} s (${d.errors.length} failed refunds).${note}` }
     : d.alarmMuted
-      ? { id: 'alarm', title: 'Alarm fires', status: done ? 'broken' : 'running', detail: done ? `The refunds alarm is muted: ${d.errors.length} refunds failed and nobody was told.` : `${d.errors.length} refunds failed so far…` }
-      : { id: 'alarm', title: 'Alarm fires', status: 'running', detail: `${d.errors.length} of ${ALARM_ERRORS} failed refunds needed to fire…` };
+      ? { id: 'alarm', title: 'Alarm fires', status: done ? 'broken' : 'running', detail: done
+          ? (d.mutedAlarmAt ? `The ${which} went off after ${t(d.mutedAlarmAt)} s, but its actions are muted: ${d.errors.length} refunds failed and nobody was told.` : `The refunds alarm is muted: ${d.errors.length} refunds failed and nobody was told.`)
+          : `${d.errors.length} refunds failed so far…` }
+      : { id: 'alarm', title: 'Alarm fires', status: 'running', detail: cw
+          ? `${d.errors.length} failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)…${note}`
+          : `${d.errors.length} of ${ALARM_ERRORS} failed refunds needed to fire…${note}` };
 
   const page: ChainLink = d.pageAckAt
     ? { id: 'page', title: 'On-call answers', status: 'ok', atSeconds: t(d.pageAckAt), detail: `${d.pageAckBy ?? 'On-call'} answered the Slack page after ${t(d.pageAckAt)} s.` }

@@ -6,11 +6,15 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { pickProvider } from './ai';
 import { githubCollector, makeApp } from './app';
 import { backendStore, memoryStore } from './store';
+import { cloudWatchAlarm } from './cloudwatch';
 
 const backendUrl = process.env.AMPLIFY_BACKEND_URL;
 const ai = pickProvider(process.env);
 
+const alarm = await cloudWatchAlarm(process.env);
+
 const app = makeApp({
+  alarm,
   store: backendUrl ? backendStore(backendUrl) : memoryStore(),
   collect: githubCollector(process.env.GITHUB_READ_TOKEN),
   generate: ai?.generate ?? null,
@@ -28,4 +32,4 @@ if (process.env.SERVE_STATIC === '1') {
 }
 
 serve({ fetch: app.fetch, hostname: process.env.HOST ?? '0.0.0.0', port: Number(process.env.PORT ?? 8787) }, (info) =>
-  console.log(JSON.stringify({ msg: 'listening', url: `http://localhost:${info.port}`, backend: Boolean(backendUrl), ai: ai?.name ?? 'off' })));
+  console.log(JSON.stringify({ msg: 'listening', url: `http://localhost:${info.port}`, backend: Boolean(backendUrl), ai: ai?.name ?? 'off', alarm: alarm?.name ?? 'built-in rule' })));

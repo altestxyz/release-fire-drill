@@ -1,0 +1,15 @@
+{
+  "AlarmName": "fire-drill-refund-errors",
+  "AlarmDescription": "Fire drill practice copy: 3 or more failed refunds in a minute",
+  "Namespace": "FireDrill",
+  "MetricName": "RefundErrors",
+  "Dimensions": [{ "Name": "Service", "Value": "checkout-practice" }],
+  "Statistic": "Sum",
+  "Period": 60,
+  "EvaluationPeriods": 1,
+  "DatapointsToAlarm": 1,
+  "Threshold": 3,
+  "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+  "TreatMissingData": "notBreaching",
+  "ActionsEnabled": true
+}
