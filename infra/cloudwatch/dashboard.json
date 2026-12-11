@@ -1,0 +1,21 @@
+{
+  "widgets": [
+    { "type": "text", "x": 0, "y": 0, "width": 24, "height": 2,
+      "properties": { "markdown": "## Release Fire Drill: checkout 4.2 practice copy\nFailed refunds sent by each drill, and the alarm that pages on-call." } },
+    { "type": "metric", "x": 0, "y": 2, "width": 12, "height": 6,
+      "properties": { "title": "Failed refunds per minute", "region": "us-east-2", "stat": "Sum", "period": 60, "view": "timeSeries",
+        "metrics": [["FireDrill", "RefundErrors", "Service", "checkout-practice"]],
+        "annotations": { "horizontal": [{ "label": "Alarm threshold", "value": 3 }] } } },
+    { "type": "alarm", "x": 12, "y": 2, "width": 12, "height": 6,
+      "properties": { "title": "Refunds alarm", "alarms": ["arn:aws:cloudwatch:us-east-2:434504868986:alarm:fire-drill-refund-errors"] } },
+    { "type": "metric", "x": 0, "y": 8, "width": 12, "height": 6,
+      "properties": { "title": "Drill workflows (Step Functions)", "region": "us-east-2", "stat": "Sum", "period": 300, "view": "timeSeries",
+        "metrics": [["AWS/States", "ExecutionsSucceeded", "StateMachineArn", "arn:aws:states:us-east-2:434504868986:stateMachine:fire-drill"],
+                    [".", "ExecutionsFailed", ".", "."]] } },
+    { "type": "metric", "x": 12, "y": 8, "width": 12, "height": 6,
+      "properties": { "title": "On-call messages (SNS)", "region": "us-east-2", "stat": "Sum", "period": 300, "view": "timeSeries",
+        "metrics": [["AWS/SNS", "NumberOfMessagesPublished", "TopicName", "fire-drill-oncall"],
+                    [".", "NumberOfNotificationsDelivered", ".", "."],
+                    [".", "NumberOfNotificationsFailed", ".", "."]] } }
+  ]
+}

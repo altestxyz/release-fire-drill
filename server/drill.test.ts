@@ -25,13 +25,19 @@ function fakeAlarm(getNow: () => Date) {
   };
 }
 
-function harness(opts: { slack?: boolean; runbookFixed?: boolean; cloudwatch?: boolean } = {}) {
+function harness(opts: { slack?: boolean; runbookFixed?: boolean; cloudwatch?: boolean; aws?: boolean } = {}) {
   let t = new Date('2027-01-15T23:40:00Z');
   const posts: { url: string; body: any }[] = [];
   const collect = async () => (await github()).map((s) => (opts.runbookFixed && s.id === 'runbook' ? { ...s, colour: 'green' as const, detail: 'covers refunds' } : s));
   const cw = opts.cloudwatch ? fakeAlarm(() => t) : null;
+  const awsCalls: string[] = [];
+  const aws = opts.aws ? {
+    region: 'us-east-2', oncallTopicArn: 'arn:aws:sns:us-east-2:1:fire-drill-oncall', stateMachineArn: 'arn:aws:states:us-east-2:1:stateMachine:fire-drill',
+    async startDrillWorkflow(id: string) { awsCalls.push(`start:${id}`); return `arn:aws:states:us-east-2:1:execution:fire-drill:${id}`; },
+    async sendTaskSuccess(token: string) { awsCalls.push(`success:${token}`); },
+  } : undefined;
   const app = makeApp({
-    store: memoryStore(), collect, generate: null, now: () => t, alarm: cw?.port ?? null,
+    store: memoryStore(), collect, generate: null, now: () => t, alarm: cw?.port ?? null, aws, verifySns: async () => true,
     slack: opts.slack === false ? {} : { webhookUrl: 'https://hooks.slack.com/services/x', signingSecret: secret, post: async (url, body) => { posts.push({ url, body }); } },
   });
   const advance = (ms: number) => { t = new Date(t.getTime() + ms); };
@@ -43,7 +49,8 @@ function harness(opts: { slack?: boolean; runbookFixed?: boolean; cloudwatch?: b
     const sig = 'v0=' + createHmac('sha256', secret).update(`v0:${ts}:${body}`).digest('hex');
     return app.request('/api/slack/actions', { method: 'POST', body, headers: { 'x-slack-request-timestamp': ts, 'x-slack-signature': sig } });
   };
-  return { app, posts, advance, poll, start, ack, cw };
+  const sns = (message: unknown) => app.request('/api/sns', { method: 'POST', body: JSON.stringify({ Type: 'Notification', TopicArn: aws?.oncallTopicArn, Message: JSON.stringify(message) }) });
+  return { app, posts, advance, poll, start, ack, cw, sns, awsCalls };
 }
 
 describe('live fire drill', () => {
@@ -155,5 +162,66 @@ describe('alarm card', () => {
     const room: any = await (await h.app.request('/api/room')).json();
     const card = room.signals.find((s: any) => s.id === 'alarms');
     expect(card).toMatchObject({ source: 'real', colour: 'green' });
+  });
+});
+
+describe('fire drill with SNS and Step Functions', () => {
+  it('alarm action -> SNS -> Step Functions -> Slack page -> answer completes the workflow, and the report is saved', async () => {
+    const h = harness({ cloudwatch: true, aws: true });
+    const s = await h.start();
+    for (let i = 0; i < 4; i++) { h.advance(3000); await h.poll(); }
+    h.advance(48_000); h.cw!.evaluate();
+    let v = await h.poll();
+    expect(v.links[0].status).toBe('ok');
+    expect(h.posts).toHaveLength(0); // waits for the alarm's own SNS action
+    expect((await h.sns({ AlarmName: 'fire-drill-refund-errors', NewStateValue: 'ALARM' })).status).toBe(200);
+    expect(h.awsCalls).toEqual([`start:${s.drill.id}`]);
+    expect((await h.sns({ type: 'page', drillId: s.drill.id, taskToken: 'tok-1' })).status).toBe(200);
+    expect(h.posts[0].body.text).toMatch(/DRILL/);
+    v = await h.poll();
+    expect(v.drill.workflowUrl).toMatch(/states\/home/);
+    expect(v.links[1].detail).toMatch(/Step Functions/);
+    h.advance(20_000);
+    await h.ack(s.drill.id);
+    expect(h.awsCalls).toContain('success:tok-1');
+    v = await h.poll();
+    expect(v.done).toBe(true);
+    const list: any = await (await h.app.request('/api/reports')).json();
+    expect(list.reports[0]).toMatchObject({ id: s.drill.id, verdict: 'HOLD' });
+    const html = await (await h.app.request(`/api/reports/${s.drill.id}`)).text();
+    expect(html).toMatch(/Fire drill report/);
+    expect(html).toMatch(/by Step Functions/);
+  });
+
+  it('pages directly if the SNS message never arrives', async () => {
+    const h = harness({ cloudwatch: true, aws: true });
+    await h.start();
+    for (let i = 0; i < 4; i++) { h.advance(3000); await h.poll(); }
+    h.advance(48_000); h.cw!.evaluate(); await h.poll();
+    h.advance(61_000);
+    await h.poll();
+    expect(h.awsCalls[0]).toMatch(/^start:/);
+    expect(h.posts).toHaveLength(0);
+  });
+
+  it('a Step Functions timeout ends the drill with nobody answering', async () => {
+    const h = harness({ cloudwatch: true, aws: true });
+    const s = await h.start();
+    for (let i = 0; i < 4; i++) { h.advance(3000); await h.poll(); }
+    h.advance(48_000); h.cw!.evaluate(); await h.poll();
+    await h.sns({ AlarmName: 'fire-drill-refund-errors', NewStateValue: 'ALARM' });
+    await h.sns({ type: 'page', drillId: s.drill.id, taskToken: 'tok-2' });
+    await h.sns({ type: 'page_timeout', drillId: s.drill.id });
+    const v = await h.poll();
+    expect(v.done).toBe(true);
+    expect(v.links[1].status).toBe('broken');
+  });
+
+  it('ignores the alarm message when the drill muted the alarm', async () => {
+    const h = harness({ cloudwatch: true, aws: true });
+    await h.start(true);
+    const r: any = await (await h.sns({ AlarmName: 'fire-drill-refund-errors', NewStateValue: 'ALARM' })).json();
+    expect(r.ignored).toBe('alarm');
+    expect(h.awsCalls).toHaveLength(0);
   });
 });

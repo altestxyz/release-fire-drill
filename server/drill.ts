@@ -17,6 +17,13 @@ export interface DrillState {
   /** CloudWatch saw the alarm go off while its actions were muted. */
   mutedAlarmAt?: string;
   alarmNote?: string;
+  /** How the alarm reached the app: CloudWatch -> SNS, or the app reading the alarm itself. */
+  alarmVia?: 'sns' | 'poll' | 'rule';
+  /** The Step Functions execution running this drill's page step. */
+  execArn?: string;
+  taskToken?: string;
+  pageVia?: 'step-functions' | 'direct';
+  pageTimedOut?: boolean;
   requests: number;
   errors: { at: string }[];
   alarmAt?: string;
@@ -52,7 +59,7 @@ export function newDrill(id: string, now: Date, alarmMuted: boolean, alarmSource
 export function applyAlarmReading(d: DrillState, r: { state: string; actionsEnabled: boolean; updatedAt: string } | null, now: Date): { state: DrillState; fired: boolean } {
   if (!r || d.alarmAt || r.state !== 'ALARM' || new Date(r.updatedAt).getTime() < new Date(d.startedAt).getTime()) return { state: d, fired: false };
   if (!r.actionsEnabled) return { state: d.mutedAlarmAt ? d : { ...d, mutedAlarmAt: now.toISOString() }, fired: false };
-  return { state: { ...d, alarmAt: now.toISOString() }, fired: true };
+  return { state: { ...d, alarmAt: now.toISOString(), alarmVia: d.alarmVia ?? 'poll' }, fired: true };
 }
 
 /** One tick: send a request to the practice copy, then evaluate the alarm rule. Returns events to act on. */
@@ -73,9 +80,9 @@ export function tick(d: DrillState, now: Date): { state: DrillState; events: ('a
   const started = new Date(s.startedAt).getTime();
   const alarmDeadline = started + (s.alarmSource === 'cloudwatch' ? CW_MUTED_DEADLINE_MS : RULE_MUTED_DEADLINE_MS);
   const pageDeadline = s.pagedAt ? new Date(s.pagedAt).getTime() + PAGE_TIMEOUT_MS : Infinity;
-  if ((s.alarmMuted && now.getTime() > alarmDeadline) || (s.pagedAt && !s.pageAckAt && now.getTime() > pageDeadline) || s.pageAckAt || s.pageError) {
+  if ((s.alarmMuted && now.getTime() > alarmDeadline) || (s.pagedAt && !s.pageAckAt && now.getTime() > pageDeadline) || s.pageAckAt || s.pageError || s.pageTimedOut) {
     s.finishedAt = now.toISOString();
-    if (s.pagedAt && !s.pageAckAt && !s.pageError) events.push('page_timeout');
+    if (s.pagedAt && !s.pageAckAt && !s.pageError && !s.pageTimedOut) events.push('page_timeout');
   }
   return { state: s, events };
 }
@@ -95,7 +102,7 @@ export function chainFor(d: DrillState, signals: Signal[], aiAvailable: boolean)
   const which = cw ? 'CloudWatch alarm' : 'Refund errors alarm';
   const note = d.alarmNote ? ` ${d.alarmNote}` : '';
   const alarm: ChainLink = d.alarmAt
-    ? { id: 'alarm', title: 'Alarm fires', status: 'ok', atSeconds: t(d.alarmAt), detail: `${which} fired after ${t(d.alarmAt)} s (${d.errors.length} failed refunds).${note}` }
+    ? { id: 'alarm', title: 'Alarm fires', status: 'ok', atSeconds: t(d.alarmAt), detail: `${which} fired after ${t(d.alarmAt)} s (${d.errors.length} failed refunds)${d.alarmVia === 'sns' ? ' and notified on-call through SNS' : ''}.${note}` }
     : d.alarmMuted
       ? { id: 'alarm', title: 'Alarm fires', status: done ? 'broken' : 'running', detail: done
           ? (d.mutedAlarmAt ? `The ${which} went off after ${t(d.mutedAlarmAt)} s, but its actions are muted: ${d.errors.length} refunds failed and nobody was told.` : `The refunds alarm is muted: ${d.errors.length} refunds failed and nobody was told.`)
@@ -109,8 +116,8 @@ export function chainFor(d: DrillState, signals: Signal[], aiAvailable: boolean)
     : d.pageError
       ? { id: 'page', title: 'On-call answers', status: 'broken', detail: d.pageError }
       : d.pagedAt
-        ? { id: 'page', title: 'On-call answers', status: done ? 'broken' : 'running', detail: done ? 'Paged in Slack, but nobody answered within 5 minutes.' : 'Paged in Slack, waiting for "I\'m on it"…' }
-        : { id: 'page', title: 'On-call answers', status: d.alarmMuted ? 'not_reached' : 'running', detail: 'Waiting for the alarm.' };
+        ? { id: 'page', title: 'On-call answers', status: done ? 'broken' : 'running', detail: done ? 'Paged in Slack, but nobody answered within 5 minutes.' : `Paged in Slack${d.pageVia === 'step-functions' ? ' by the Step Functions drill workflow' : ''}, waiting for "I'm on it"…` }
+        : { id: 'page', title: 'On-call answers', status: d.alarmMuted ? 'not_reached' : 'running', detail: d.alarmAt ? 'Alarm sent to SNS; waiting for the page…' : 'Waiting for the alarm.' };
 
   const owner: ChainLink = owners?.colour === 'green' || owners?.colour === 'amber'
     ? { id: 'owner', title: 'Owner known', status: 'ok', detail: 'CODEOWNERS names an owner for the refunds code.' }

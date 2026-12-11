@@ -1,0 +1,30 @@
+{
+  "Comment": "Fire drill: page on-call through SNS and wait for 'I'm on it' in Slack (task token), or give up after 5 minutes.",
+  "StartAt": "Page on-call",
+  "States": {
+    "Page on-call": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish.waitForTaskToken",
+      "Parameters": {
+        "TopicArn": "${OncallTopicArn}",
+        "Message": { "type": "page", "drillId.$": "$.drillId", "taskToken.$": "$$.Task.Token" }
+      },
+      "TimeoutSeconds": 300,
+      "ResultPath": "$.answer",
+      "Catch": [{ "ErrorEquals": ["States.Timeout"], "ResultPath": "$.error", "Next": "Nobody answered" }],
+      "Next": "On-call answered"
+    },
+    "On-call answered": { "Type": "Succeed" },
+    "Nobody answered": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "${OncallTopicArn}",
+        "Message": { "type": "page_timeout", "drillId.$": "$.drillId" }
+      },
+      "ResultPath": null,
+      "Next": "Page not answered"
+    },
+    "Page not answered": { "Type": "Fail", "Error": "PageNotAnswered", "Cause": "Nobody answered the drill page within 5 minutes." }
+  }
+}

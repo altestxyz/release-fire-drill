@@ -2,7 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ChainLink, DrillReport } from './engine';
 
 interface DrillView {
-  drill: { id: string; startedAt: string; finishedAt: string | null; alarmMuted: boolean; requests: number; errors: number; paged: boolean } | null;
+  drill: {
+    id: string; startedAt: string; finishedAt: string | null; alarmMuted: boolean; requests: number; errors: number; paged: boolean;
+    alarmSource?: string; workflowUrl?: string | null; reportUrl?: string | null;
+  } | null;
   links?: ChainLink[];
   report?: DrillReport;
   done?: boolean;
@@ -11,8 +14,16 @@ interface DrillView {
 const STATUS_TEXT: Record<string, string> = { ok: 'held', slow: 'slow', broken: 'broke', not_reached: 'never reached', running: 'in progress', waiting: 'waiting' };
 
 /** The live 2 a.m. fire drill. Polls while running; the server advances the drill on each poll. */
-export function LiveDrill() {
+interface ReportRow { id: string; finishedAt: string; verdict: string }
+
+export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; services?: string[] } }) {
   const [view, setView] = useState<DrillView>({ drill: null });
+  const [reports, setReports] = useState<ReportRow[]>([]);
+  const loadReports = useCallback(async () => {
+    const r = await fetch('/api/reports', { cache: 'no-store' }).catch(() => null);
+    if (r?.ok) setReports((await r.json()).reports ?? []);
+  }, []);
+  useEffect(() => { void loadReports(); }, [loadReports]);
   const [error, setError] = useState<string | null>(null);
 
   const poll = useCallback(async () => {
@@ -21,6 +32,7 @@ export function LiveDrill() {
   }, []);
 
   useEffect(() => { void poll(); }, [poll]);
+  useEffect(() => { if (view.done) void loadReports(); }, [view.done, loadReports]);
   useEffect(() => {
     if (!view.drill || view.done) return;
     const t = setInterval(() => void poll(), 3000);
@@ -46,6 +58,9 @@ export function LiveDrill() {
         <button disabled={Boolean(running)} onClick={() => void start(true)}>Run with the refunds alarm muted</button>
         {view.drill && <button onClick={() => void stop()}>Clear drill</button>}
       </div>
+      {aws?.services && aws.services.length > 0 && (
+        <p className="rule-note aws-line">Runs on AWS: {aws.services.join(' · ')}{aws.dashboardUrl && <> · <a href={aws.dashboardUrl} target="_blank" rel="noreferrer">dashboard</a></>}</p>
+      )}
       {error && <p className="rule-note">{error}</p>}
       {view.drill && view.links && (
         <>
@@ -60,7 +75,22 @@ export function LiveDrill() {
             ))}
           </ol>
           {view.done && view.report && <p className={`drill-verdict v-${view.report.verdict}`}><strong>{view.report.verdict}</strong> {view.report.summary}</p>}
+          <p className="rule-note">
+            {view.drill.workflowUrl && <a href={view.drill.workflowUrl} target="_blank" rel="noreferrer">Step Functions run</a>}
+            {view.drill.workflowUrl && view.drill.reportUrl && ' · '}
+            {view.drill.reportUrl && <a href={view.drill.reportUrl} target="_blank" rel="noreferrer">Drill report</a>}
+          </p>
         </>
+      )}
+      {reports.length > 0 && (
+        <details className="past-drills">
+          <summary>Past drills ({reports.length})</summary>
+          <ul>
+            {reports.map((r) => (
+              <li key={r.id}><a href={`/api/reports/${r.id}`} target="_blank" rel="noreferrer">{new Date(r.finishedAt).toLocaleString()}</a> · <strong className={`v-${r.verdict}`}>{r.verdict}</strong></li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );

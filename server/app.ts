@@ -5,7 +5,10 @@ import { collectStatus } from '../src/collectors/status';
 import { OWNERS, briefingKey, briefingPrompt, checkBriefing, decide, initialSignals, type Signal } from '../src/engine';
 import type { SignoffRow, Store } from './store';
 import { ownerFromAction, pageAckFromAction, pageMessage, verdictMessage, verifySlack } from './slack';
+import { reportHtml } from './report';
 import { applyAlarmReading, chainFor, newDrill, tick, type DrillState } from './drill';
+import { consoleUrls, type AwsOps } from './aws';
+import { drillEvent, isSnsUrl, verifySns, type SnsEnvelope } from './sns';
 import { alarmSignal, type AlarmPort, type AlarmReading } from './cloudwatch';
 
 export const ROOM_ID = 'demo-checkout-4-2';
@@ -22,6 +25,12 @@ export interface Deps {
   aiEnabled?: boolean;
   /** A real CloudWatch alarm; without one the drill uses its built-in alarm rule. */
   alarm?: AlarmPort | null;
+  /** SNS, Step Functions and dashboard settings; each part is optional. */
+  aws?: AwsOps;
+  /** Checks an SNS message's AWS signature (injectable for tests). */
+  verifySns?: (m: SnsEnvelope) => Promise<boolean>;
+  /** Visits an SNS subscription confirmation link. */
+  confirmSns?: (url: string) => Promise<void>;
   slack?: { webhookUrl?: string; signingSecret?: string; appUrl?: string; post?: (url: string, body: unknown) => Promise<void> };
 }
 
@@ -90,7 +99,32 @@ export function makeApp(deps: Deps) {
 
   app.get('/api/health', (c) => c.json({ ok: true }));
 
-  app.get('/api/room', async (c) => c.json(await roomState()));
+  /** Tell the alerts topic when the verdict changes (not on the first reading after a restart). */
+  let lastVerdict: string | null = null;
+  async function alertOnChange(verdict: string, reasons: string[]) {
+    const prev = lastVerdict;
+    lastVerdict = verdict;
+    if (!prev || prev === verdict || !deps.aws?.publishAlert) return;
+    await deps.aws.publishAlert(`Checkout 4.2 is now ${verdict} (was ${prev})`,
+      [`Release readiness for Checkout 4.2 (refunds) changed from ${prev} to ${verdict}.`, '', ...reasons.map((r) => `- ${r}`), '', deps.slack?.appUrl ?? ''].join('\n'))
+      .catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'sns alert failed', error: String(e) })));
+  }
+
+  const awsLinks = () => {
+    const a = deps.aws;
+    if (!a) return {};
+    const urls = consoleUrls(a.region);
+    return {
+      dashboardUrl: a.dashboardName ? urls.dashboard(a.dashboardName) : null,
+      services: [deps.alarm && 'CloudWatch alarm', a.oncallTopicArn && 'SNS paging', a.alertsTopicArn && 'SNS verdict alerts', a.stateMachineArn && 'Step Functions drill workflow', a.dashboardName && 'CloudWatch dashboard'].filter(Boolean),
+    };
+  };
+
+  app.get('/api/room', async (c) => {
+    const st = await roomState();
+    await alertOnChange(st.verdict.verdict, st.verdict.reasons ?? []);
+    return c.json({ ...st, aws: awsLinks() });
+  });
 
   app.post('/api/signoff', async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { ownerId?: unknown; status?: unknown };
@@ -168,6 +202,10 @@ export function makeApp(deps: Deps) {
       const d = await deps.store.getDrill(ROOM_ID);
       if (d && d.id === ack.drillId && d.pagedAt && !d.pageAckAt) {
         await deps.store.putDrill(ROOM_ID, { ...d, pageAckAt: now().toISOString(), pageAckBy: ack.user ?? 'On-call' });
+        if (d.taskToken && deps.aws?.sendTaskSuccess) {
+          await deps.aws.sendTaskSuccess(d.taskToken, { answeredBy: ack.user ?? 'On-call', at: now().toISOString() })
+            .catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'step functions task success failed', error: String(e) })));
+        }
         if (ack.responseUrl && (deps.slack?.post || isSlackUrl(ack.responseUrl))) {
           await slackPost(ack.responseUrl, { replace_original: true, text: `DRILL: ${ack.user ?? 'On-call'} is on it.` }).catch(() => undefined);
         }
@@ -185,12 +223,57 @@ export function makeApp(deps: Deps) {
   });
 
   // ---- the live fire drill ----
+  const SNS_GRACE_MS = 60_000;
+
+  /** Post the drill page to Slack; returns the drill with the outcome recorded. */
+  async function sendPage(d: DrillState, via: 'step-functions' | 'direct'): Promise<DrillState> {
+    let next: DrillState = { ...d, pagedAt: now().toISOString(), pageVia: via };
+    const url = deps.slack?.webhookUrl;
+    if (url && (deps.slack?.post || isSlackUrl(url))) {
+      const runbook = (await roomState()).signals.find((x) => x.id === 'runbook')?.receipts[0]?.url;
+      await slackPost(url, pageMessage({ drillId: next.id, onCall: 'Priya (week 1 on call)', errors: next.errors.length, runbookUrl: runbook }))
+        .catch(() => { next = { ...next, pageError: 'The Slack page could not be sent.' }; });
+    } else {
+      next = { ...next, pageError: 'No pager is connected, so nobody could be paged.' };
+    }
+    return next;
+  }
+
+  /** The alarm has fired: hand the page to Step Functions if it is set up, otherwise page directly. */
+  async function onAlarm(d: DrillState): Promise<DrillState> {
+    if (deps.aws?.startDrillWorkflow && !d.execArn) {
+      try {
+        return { ...d, execArn: await deps.aws.startDrillWorkflow(d.id) };
+      } catch (e) {
+        console.error(JSON.stringify({ level: 'error', msg: 'step functions start failed', error: String(e) }));
+        return sendPage({ ...d, alarmNote: `${d.alarmNote ?? ''} (Step Functions could not start, so the app paged directly.)`.trim() }, 'direct');
+      }
+    }
+    return sendPage(d, 'direct');
+  }
+
+  async function finishIfDone(before: DrillState | null, after: DrillState) {
+    if (!after.finishedAt || before?.finishedAt) return;
+    const chain = chainFor(after, (await roomState()).signals, Boolean(deps.generate));
+    await deps.store.saveReport({ id: after.id, roomId: ROOM_ID, finishedAt: after.finishedAt, verdict: chain.report.verdict, report: { drill: after, ...chain } })
+      .catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'save report failed', error: String(e) })));
+  }
+
   const drillView = async () => {
     const d = await deps.store.getDrill(ROOM_ID);
     if (!d) return { drill: null };
     const st = await roomState();
     const chain = chainFor(d, st.signals, Boolean(deps.generate));
-    return { drill: { id: d.id, startedAt: d.startedAt, finishedAt: d.finishedAt ?? null, alarmMuted: d.alarmMuted, requests: d.requests, errors: d.errors.length, paged: Boolean(d.pagedAt) }, ...chain };
+    const urls = deps.aws ? consoleUrls(deps.aws.region) : null;
+    return {
+      drill: {
+        id: d.id, startedAt: d.startedAt, finishedAt: d.finishedAt ?? null, alarmMuted: d.alarmMuted, requests: d.requests, errors: d.errors.length, paged: Boolean(d.pagedAt),
+        alarmSource: d.alarmSource ?? 'rule', alarmVia: d.alarmVia ?? null, pageVia: d.pageVia ?? null,
+        workflowUrl: d.execArn && urls ? urls.execution(d.execArn) : null,
+        reportUrl: d.finishedAt ? `/api/reports/${d.id}` : null,
+      },
+      ...chain,
+    };
   };
 
   app.post('/api/drill/start', async (c) => {
@@ -224,28 +307,26 @@ export function makeApp(deps: Deps) {
       if (next.alarmSource === 'cloudwatch' && deps.alarm && !next.finishedAt) {
         try {
           await deps.alarm.recordErrors(next.errors.length - d.errors.length);
-          const reading: AlarmReading | null = await deps.alarm.read();
-          const r = applyAlarmReading(next, reading, now());
-          next = r.state;
-          if (r.fired) events.push('alarm');
+          if (!next.alarmAt) {
+            const reading: AlarmReading | null = await deps.alarm.read();
+            const r = applyAlarmReading(next, reading, now());
+            next = r.state;
+            if (r.fired) events.push('alarm');
+          }
         } catch (e) {
           console.error(JSON.stringify({ level: 'error', msg: 'cloudwatch drill step failed', error: String(e) }));
           next = { ...next, alarmSource: 'rule', alarmNote: '(CloudWatch could not be reached, so the built-in alarm rule took over.)' };
         }
       }
-      if (events.includes('alarm')) {
-        next = { ...next, pagedAt: now().toISOString() };
-        const url = deps.slack?.webhookUrl;
-        if (url && (deps.slack?.post || isSlackUrl(url))) {
-          const runbook = (await roomState()).signals.find((x) => x.id === 'runbook')?.receipts[0]?.url;
-          await slackPost(url, pageMessage({ drillId: next.id, onCall: 'Priya (week 1 on call)', errors: next.errors.length, runbookUrl: runbook }))
-            .catch(() => { next = { ...next, pageError: 'The Slack page could not be sent.' }; });
-        } else {
-          next = { ...next, pageError: 'No pager is connected, so nobody could be paged.' };
-        }
+      const viaSns = Boolean(deps.aws?.oncallTopicArn) && next.alarmSource === 'cloudwatch';
+      if (events.includes('alarm') && !viaSns) next = await onAlarm({ ...next, alarmVia: next.alarmVia ?? 'rule' });
+      // With SNS, the alarm's own action starts the page. If SNS has not arrived in time, page directly.
+      if (viaSns && next.alarmAt && !next.pagedAt && !next.execArn && now().getTime() - new Date(next.alarmAt).getTime() > SNS_GRACE_MS) {
+        next = await onAlarm({ ...next, alarmNote: `${next.alarmNote ?? ''} (SNS did not deliver within 60 s, so the app paged directly.)`.trim() });
       }
       if (next.finishedAt && next.alarmMuted && deps.alarm) await deps.alarm.setActions(true).catch(() => undefined);
       await deps.store.putDrill(ROOM_ID, next);
+      await finishIfDone(d, next);
     }
     return c.json(await drillView());
   });
@@ -255,6 +336,50 @@ export function makeApp(deps: Deps) {
     alarmCache = null;
     await deps.store.putDrill(ROOM_ID, null);
     return c.json({ drill: null });
+  });
+
+  // ---- SNS: the alarm's action and the Step Functions page arrive here ----
+  app.post('/api/sns', async (c) => {
+    const topics = [deps.aws?.oncallTopicArn].filter((t): t is string => Boolean(t));
+    if (!topics.length) return c.json({ error: 'SNS is not set up' }, 404);
+    let m: SnsEnvelope;
+    try { m = JSON.parse(await c.req.text()); } catch { return c.json({ error: 'bad body' }, 400); }
+    const ok = await (deps.verifySns ?? ((x: SnsEnvelope) => verifySns(x, { topicArns: topics })))(m).catch(() => false);
+    if (!ok) return c.json({ error: 'bad signature' }, 401);
+    if (m.Type === 'SubscriptionConfirmation') {
+      if (!isSnsUrl(m.SubscribeURL, 'subscribe')) return c.json({ error: 'bad subscribe url' }, 400);
+      await (deps.confirmSns ?? (async (u: string) => { await fetch(u); }))(m.SubscribeURL!);
+      return c.json({ ok: true });
+    }
+    if (m.Type !== 'Notification') return c.json({ ok: true });
+    const ev = drillEvent(m.Message);
+    const d = await deps.store.getDrill(ROOM_ID);
+    if (!d || d.finishedAt) return c.json({ ok: true, ignored: 'no running drill' });
+    let next = d;
+    if (ev.kind === 'alarm' && ev.state === 'ALARM' && ev.alarmName === deps.alarm?.name && !d.alarmMuted) {
+      if (!d.alarmAt) next = { ...next, alarmAt: now().toISOString(), alarmVia: 'sns' };
+      else next = { ...next, alarmVia: 'sns' };
+      if (!next.pagedAt && !next.execArn) next = await onAlarm(next);
+    } else if (ev.kind === 'page' && ev.drillId === d.id && !d.pagedAt) {
+      next = await sendPage({ ...next, taskToken: ev.taskToken }, 'step-functions');
+    } else if (ev.kind === 'page_timeout' && ev.drillId === d.id && !d.pageAckAt) {
+      next = { ...next, pageTimedOut: true, finishedAt: now().toISOString() };
+    } else {
+      return c.json({ ok: true, ignored: ev.kind });
+    }
+    await deps.store.putDrill(ROOM_ID, next);
+    await finishIfDone(d, next);
+    return c.json({ ok: true });
+  });
+
+  // ---- drill reports, kept in the app's database ----
+  app.get('/api/reports', async (c) => c.json({ reports: await deps.store.listReports(ROOM_ID, 20) }));
+
+  app.get('/api/reports/:id', async (c) => {
+    const r = await deps.store.getReport(c.req.param('id'));
+    if (!r) return c.json({ error: 'Not found' }, 404);
+    if (c.req.query('format') === 'json') return c.json(r);
+    return c.html(reportHtml(r));
   });
 
   return app;

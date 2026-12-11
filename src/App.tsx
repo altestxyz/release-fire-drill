@@ -127,7 +127,7 @@ export default function App() {
         <Heatmap slots={slots} />
       </section>
 
-      {live.online ? <LiveDrill /> : (
+      {live.online ? <LiveDrill aws={live.room?.aws} /> : (
       <section className="drill">
         <h2>2 a.m. fire drill: refunds endpoint starts failing</h2>
         <ol className="chain">

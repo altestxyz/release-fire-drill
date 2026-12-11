@@ -13,6 +13,7 @@ export interface RoomState {
   signoffs: Record<string, boolean>;
   fetchedAt: string | null;
   stale: boolean;
+  aws?: { dashboardUrl?: string | null; services?: string[] };
 }
 
 export interface Live {

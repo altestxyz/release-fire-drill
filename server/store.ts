@@ -10,6 +10,8 @@ import type { DrillState } from './drill';
 export interface SignalSnapshot { signals: Signal[]; fetchedAt: string }
 export interface SignoffRow { ownerId: string; status: 'IN' | 'CONCERN' | 'WAITING'; updatedAt: string }
 
+export interface DrillReportRow { id: string; roomId: string; finishedAt: string; verdict: string; report: unknown }
+
 export interface Store {
   getSnapshot(roomId: string): Promise<SignalSnapshot | null>;
   putSnapshot(roomId: string, s: SignalSnapshot): Promise<void>;
@@ -23,6 +25,9 @@ export interface Store {
   getAiCalls(day: string): Promise<number>;
   getDrill(roomId: string): Promise<DrillState | null>;
   putDrill(roomId: string, d: DrillState | null): Promise<void>;
+  saveReport(row: DrillReportRow): Promise<void>;
+  listReports(roomId: string, limit: number): Promise<Omit<DrillReportRow, 'report'>[]>;
+  getReport(id: string): Promise<DrillReportRow | null>;
 }
 
 export function memoryStore(): Store {
@@ -31,7 +36,14 @@ export function memoryStore(): Store {
   const briefings = new Map<string, string>();
   const usage = new Map<string, number>();
   const drills = new Map<string, DrillState>();
+  const reports = new Map<string, DrillReportRow>();
   return {
+    async saveReport(r) { reports.set(r.id, r); },
+    async listReports(roomId, limit) {
+      return [...reports.values()].filter((r) => r.roomId === roomId).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)).slice(0, limit)
+        .map(({ report: _r, ...rest }) => rest);
+    },
+    async getReport(id) { return reports.get(id) ?? null; },
     async getDrill(id) { return drills.get(id) ?? null; },
     async putDrill(id, d) { if (d) drills.set(id, d); else drills.delete(id); },
     async getSnapshot(id) { return snaps.get(id) ?? null; },
@@ -85,6 +97,17 @@ export function backendStore(url: string): Store {
     async putDrill(id, d) {
       if (d) check(await db.from('drills').upsert({ room_id: id, state: d, updated_at: new Date().toISOString() }));
       else check(await db.from('drills').delete().eq('room_id', id));
+    },
+    async saveReport(r) {
+      check(await db.from('drill_reports').upsert({ id: r.id, room_id: r.roomId, finished_at: r.finishedAt, verdict: r.verdict, report: r.report }));
+    },
+    async listReports(roomId, limit) {
+      const { data } = check(await db.from('drill_reports').select('id, room_id, finished_at, verdict').eq('room_id', roomId).order('finished_at', { ascending: false }).limit(limit));
+      return (data ?? []).map((r: Record<string, string>) => ({ id: r.id, roomId: r.room_id, finishedAt: r.finished_at, verdict: r.verdict }));
+    },
+    async getReport(id) {
+      const { data } = check(await db.from('drill_reports').select('id, room_id, finished_at, verdict, report').eq('id', id).maybeSingle());
+      return data ? { id: data.id as string, roomId: data.room_id as string, finishedAt: data.finished_at as string, verdict: data.verdict as string, report: data.report } : null;
     },
   };
 }

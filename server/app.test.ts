@@ -74,3 +74,25 @@ describe('/api', () => {
     expect((await json(await off.app.request('/api/briefing', { method: 'POST' }))).source).toBe('rules');
   });
 });
+
+describe('verdict-change alerts', () => {
+  it('publishes to SNS when the verdict changes, not on the first reading', async () => {
+    const sent: string[] = [];
+    let fail = false;
+    const { app } = setup({
+      refreshSeconds: 0,
+      collect: async () => (await githubOk()).map((s) => (s.id === 'e2e' ? { ...s, colour: fail ? 'red' as const : 'grey' as const, detail: fail ? 'Failed.' : 'Still running.' } : s)),
+      aws: { region: 'us-east-2', alertsTopicArn: 'arn:aws:sns:us-east-2:1:fire-drill-alerts', async publishAlert(subject) { sent.push(subject); } },
+    });
+    await app.request('/api/signoff', { method: 'POST', body: JSON.stringify({ ownerId: 'payments', status: 'IN' }), headers: { 'content-type': 'application/json' } });
+    const first = await json(await app.request('/api/room'));
+    expect(sent).toHaveLength(0);
+    expect(first.aws.services).toContain('SNS verdict alerts');
+    fail = true;
+    const second = await json(await app.request('/api/room'));
+    expect(second.verdict.verdict).not.toBe(first.verdict.verdict);
+    expect(sent[0]).toMatch(new RegExp(`now ${second.verdict.verdict} \\(was ${first.verdict.verdict}\\)`));
+    await app.request('/api/room');
+    expect(sent).toHaveLength(1);
+  });
+});
