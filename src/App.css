@@ -27,3 +27,4 @@ button { font: inherit; } .actions button, .window button { padding: 6px 12px; b
 .l-ok { border-color: #1f7a4a; } .l-slow { border-color: #d08a14; } .l-broken { border-color: #b4372f; background: #fbeceb; } .l-not_reached { border-color: #c9ccd3; border-style: dashed; color: #8a91a0; }
 .drill-verdict { padding: 10px 14px; border-radius: 10px; color: #fff; }
 .foot { margin-top: 40px; color: #8a91a0; font-size: .8rem; }
+.briefing { background: #eef3ff; border-radius: 10px; padding: 10px 14px; }

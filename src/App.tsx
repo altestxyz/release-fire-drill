@@ -4,6 +4,7 @@ import {
   type ChainLink, type HourSlot, type Signal, type SignalGroup, type Verdict,
 } from './engine';
 import './App.css';
+import { hasBackend, useLiveRoom } from './live';
 
 const GROUPS: { id: SignalGroup; title: string }[] = [
   { id: 'health', title: 'Is production healthy right now?' },
@@ -24,14 +25,17 @@ export default function App() {
   const [alarmMuted, setAlarmMuted] = useState(false);
   const [booked, setBooked] = useState<HourSlot | null>(null);
 
-  const signals = useMemo<Signal[]>(() => initialSignals(signedIn).map((s) => {
+  const live = useLiveRoom();
+  const signals = useMemo<Signal[]>(() => initialSignals(signedIn).map((seed) => {
+    // Live GitHub-backed signals replace the seeded ones once the backend has read them.
+    const s = (seed.source === 'real' && live.signals?.find((l) => l.id === seed.id && l.id !== 'owners-in')) || seed;
     if (testsRerun && (s.id === 'e2e' || s.id === 'late-changes')) {
       return { ...s, colour: 'green', detail: s.id === 'e2e' ? 'Passed on this exact commit, nothing skipped.' : 'No commits since the last full run.' };
     }
     if (runbookFixed && s.id === 'runbook') return { ...s, colour: 'green', detail: 'runbooks/checkout.md now covers refunds.' };
     if (alarmMuted && s.id === 'alarms') return { ...s, colour: 'amber', detail: 'The refunds error alarm is muted. Nobody will be told.' };
     return s;
-  }), [signedIn, testsRerun, runbookFixed, alarmMuted]);
+  }), [signedIn, testsRerun, runbookFixed, alarmMuted, live.signals]);
 
   const result = decide(signals);
   const count = tally(signals);
@@ -52,7 +56,8 @@ export default function App() {
     <main>
       <header className={`verdict v-${result.verdict}`}>
         <div className="meta">
-          <span className="demo-badge">Demo team · no sign-up</span>
+          <span className="demo-badge">Demo team · no sign-up</span>{' '}
+          <span className="demo-badge">{live.signals ? `Live from GitHub${live.updatedAt ? ` · updated ${new Date(live.updatedAt).toLocaleTimeString()}` : ''}` : hasBackend ? 'Connecting…' : 'Offline demo data'}</span>
           <h1>Checkout release 4.2 <small>adds refunds</small></h1>
           <p>{fmt(DEMO_NOW, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} Pacific</p>
         </div>
@@ -66,7 +71,8 @@ export default function App() {
         <h2>{result.verdict === 'GO' ? 'Why GO' : 'Why not yet'}</h2>
         <ul>{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
         {result.watch.length > 0 && (<><h3>Watch</h3><ul>{result.watch.map((r) => <li key={r}>{r}</li>)}</ul></>)}
-        <p className="rule-note">Fixed rules decide the verdict. AI only explains it.</p>
+        {live.briefing && <p className="briefing"><strong>AI briefing:</strong> {live.briefing}</p>}
+        <p className="rule-note">Fixed rules decide the verdict. AI only explains it, and any sentence without a receipt is removed.</p>
       </section>
 
       <section className="rollcall">
