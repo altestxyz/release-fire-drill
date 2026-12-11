@@ -223,7 +223,7 @@ export function makeApp(deps: Deps) {
         return c.body(null, 200);
       }
       if (d && d.id === ack.drillId && d.pagedAt && !d.pageAckAt) {
-        await deps.store.putDrill(ROOM_ID, { ...d, pageAckAt: now().toISOString(), pageAckBy: ack.user ?? 'On-call' });
+        await saveDrill({ ...d, pageAckAt: now().toISOString(), pageAckBy: ack.user ?? 'On-call' });
         if (d.taskToken && deps.aws?.sendTaskSuccess) {
           await deps.aws.sendTaskSuccess(d.taskToken, { answeredBy: ack.user ?? 'On-call', at: now().toISOString() })
             .catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'step functions task success failed', error: String(e) })));
@@ -246,6 +246,21 @@ export function makeApp(deps: Deps) {
 
   // ---- the live fire drill ----
   const SNS_GRACE_MS = 60_000;
+
+  /** Fields that only ever go from unset to set. Another request (a Slack tap, an SNS message) may have set
+   *  one while this request was busy with CloudWatch, so re-read before saving and never drop them. */
+  const ONE_WAY: (keyof DrillState)[] = ['alarmAt', 'alarmVia', 'mutedAlarmAt', 'execArn', 'taskToken', 'pagedAt', 'pageVia', 'pageError', 'pageAckAt', 'pageAckBy', 'pageTimedOut'];
+  async function saveDrill(next: DrillState) {
+    const fresh = await deps.store.getDrill(ROOM_ID);
+    let merged = next;
+    if (fresh && fresh.id === next.id) {
+      for (const k of ONE_WAY) {
+        if (merged[k] === undefined && fresh[k] !== undefined) merged = { ...merged, [k]: fresh[k] };
+      }
+    }
+    await deps.store.putDrill(ROOM_ID, merged);
+    return merged;
+  }
 
   /** Post the drill page to Slack; returns the drill with the outcome recorded. */
   async function sendPage(d: DrillState, via: 'step-functions' | 'direct'): Promise<DrillState> {
@@ -352,7 +367,7 @@ export function makeApp(deps: Deps) {
         next = await onAlarm({ ...next, alarmNote: `${next.alarmNote ?? ''} (SNS did not deliver within 60 s, so the app paged directly.)`.trim() });
       }
       if (next.finishedAt && next.alarmMuted && deps.alarm) await deps.alarm.setActions(true).catch(() => undefined);
-      await deps.store.putDrill(ROOM_ID, next);
+      next = await saveDrill(next);
       await finishIfDone(d, next);
     }
   }
@@ -400,7 +415,7 @@ export function makeApp(deps: Deps) {
     } else {
       return c.json({ ok: true, ignored: ev.kind });
     }
-    await deps.store.putDrill(ROOM_ID, next);
+    next = await saveDrill(next);
     await finishIfDone(d, next);
     return c.json({ ok: true });
   });

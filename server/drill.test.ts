@@ -10,14 +10,20 @@ const github = async (): Promise<Signal[]> => initialSignals().filter((s) => ['e
 function fakeAlarm(getNow: () => Date) {
   const calls: string[] = [];
   let sum = 0; let state: 'OK' | 'ALARM' = 'OK'; let updatedAt = new Date(0); let actions = true; let fail = false;
+  const hooks: { duringPut?: () => Promise<unknown> } = {};
   return {
     calls,
+    hooks,
     failNext() { fail = true; },
     /** What CloudWatch does on its once-a-minute check. */
     evaluate() { if (sum >= 3 && state !== 'ALARM') { state = 'ALARM'; updatedAt = getNow(); } },
     port: {
       name: 'fire-drill-refund-errors',
-      async recordErrors(n: number) { if (fail) throw new Error('throttled'); calls.push(`put:${n}`); sum += n; },
+      async recordErrors(n: number) {
+        if (fail) throw new Error('throttled');
+        calls.push(`put:${n}`); sum += n;
+        const h = hooks.duringPut; hooks.duringPut = undefined; if (h) await h();
+      },
       async read() { return { name: 'fire-drill-refund-errors', state, actionsEnabled: actions, updatedAt: updatedAt.toISOString(), consoleUrl: 'https://console' }; },
       async setActions(on: boolean) { calls.push(on ? 'enable' : 'disable'); actions = on; },
       async reset() { calls.push('reset'); state = 'OK'; sum = 0; updatedAt = getNow(); },
@@ -253,5 +259,22 @@ describe('drill names', () => {
     const { drillLabel } = await import('../src/engine/drillLabel');
     expect(drillLabel('drill-' + new Date('2026-12-11T23:00:05Z').getTime().toString(36), true)).toBe('Scheduled drill of Fri, Dec 11, 3:00 PM PT');
     expect(drillLabel('manual-x')).toBe('manual-x');
+  });
+});
+
+describe('a tap that lands while the room is talking to CloudWatch', () => {
+  it('is not lost when the refresh saves its older copy of the drill', async () => {
+    const h = harness({ cloudwatch: true });
+    const s = await h.start();
+    for (let i = 0; i < 4; i++) { h.advance(3000); await h.poll(); }
+    h.advance(48_000); h.cw!.evaluate();
+    let v = await h.poll();
+    expect(v.links[1].status).toBe('running'); // paged, waiting
+    h.cw!.hooks.duringPut = async () => { await h.ack(s.drill.id); };
+    h.advance(3000);
+    await h.poll(); // the tap lands mid-refresh
+    v = await h.poll();
+    expect(v.links[1].status).toBe('ok');
+    expect(v.done).toBe(true);
   });
 });
