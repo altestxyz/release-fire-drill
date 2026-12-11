@@ -99,12 +99,14 @@ export function makeApp(deps: Deps) {
 
   app.get('/api/health', (c) => c.json({ ok: true }));
 
-  /** Tell the alerts topic when the verdict changes (not on the first reading after a restart). */
-  let lastVerdict: string | null = null;
+  /** Tell the alerts topic when the verdict changes. The last verdict is kept in the database so restarts and extra instances agree. */
+  const VERDICT_KEY = `last-verdict:${ROOM_ID}`;
   async function alertOnChange(verdict: string, reasons: string[]) {
-    const prev = lastVerdict;
-    lastVerdict = verdict;
-    if (!prev || prev === verdict || !deps.aws?.publishAlert) return;
+    if (!deps.aws?.publishAlert) return;
+    const prev = await deps.store.getBriefing(VERDICT_KEY).catch(() => null);
+    if (prev === verdict) return;
+    await deps.store.putBriefing(VERDICT_KEY, verdict).catch(() => undefined);
+    if (!prev) return;
     await deps.aws.publishAlert(`Checkout 4.2 is now ${verdict} (was ${prev})`,
       [`Release readiness for Checkout 4.2 (refunds) changed from ${prev} to ${verdict}.`, '', ...reasons.map((r) => `- ${r}`), '', deps.slack?.appUrl ?? ''].join('\n'))
       .catch((e) => console.error(JSON.stringify({ level: 'error', msg: 'sns alert failed', error: String(e) })));
