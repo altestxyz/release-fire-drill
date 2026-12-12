@@ -8,7 +8,7 @@ export function ClaudeRuns({ compact = false }: { compact?: boolean }) {
       <div className="claude-run">
         {!compact && <h3>Briefing</h3>}
         <p>{R.briefing.text}</p>
-        <p className="rule-note">Saved example from Dec 11, 2026, 10:10 PM PT, written from the room's real signals at that moment with the app's own prompt; the roll call may have changed since. The citation check kept {R.briefing.kept} of {R.briefing.kept + R.briefing.dropped} sentences.</p>
+        <p className="rule-note">Saved example from Dec 11, 2026 (Pacific), written with the app's own prompt from the room's real GitHub signals and the demo's starting roll call, in which Sam has not yet said "I'm in". The citation check kept {R.briefing.kept} of {R.briefing.kept + R.briefing.dropped} sentences.</p>
       </div>
       {!compact && (
         <div className="claude-run">

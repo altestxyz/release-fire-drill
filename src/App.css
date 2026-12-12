@@ -161,3 +161,6 @@ table.stored th { background: var(--grey-bg); border-top: 0; }
   .hero-side { order: -1; }
   .hr { width: 9px; height: 9px; } .heatmap .row { gap: 1px; } .heatmap .day { width: 64px; }
 }
+
+.heatmap .day { white-space: nowrap; }
+@media (max-width: 760px) { .heatmap .day { width: 78px; } .hr { width: 8px; height: 8px; } }
