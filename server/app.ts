@@ -429,7 +429,7 @@ export function makeApp(deps: Deps) {
 
   // ---- drill reports, kept in the app's database ----
   app.get('/api/reports', async (c) => c.json({
-    reports: (await deps.store.listReports(ROOM_ID, 20)).map((r) => ({ ...r, label: drillLabel(r.id) })),
+    reports: (await deps.store.listReports(ROOM_ID, 20)).map((r) => ({ ...r, label: drillLabel(r.id, r.scheduled) })),
   }));
 
   /** Bring saved reports across from another environment's database (judge only). */

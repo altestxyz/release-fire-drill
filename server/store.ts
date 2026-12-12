@@ -26,7 +26,7 @@ export interface Store {
   getDrill(roomId: string): Promise<DrillState | null>;
   putDrill(roomId: string, d: DrillState | null): Promise<void>;
   saveReport(row: DrillReportRow): Promise<void>;
-  listReports(roomId: string, limit: number): Promise<Omit<DrillReportRow, 'report'>[]>;
+  listReports(roomId: string, limit: number): Promise<(Omit<DrillReportRow, 'report'> & { scheduled?: boolean })[]>;
   getReport(id: string): Promise<DrillReportRow | null>;
 }
 
@@ -41,7 +41,7 @@ export function memoryStore(): Store {
     async saveReport(r) { reports.set(r.id, r); },
     async listReports(roomId, limit) {
       return [...reports.values()].filter((r) => r.roomId === roomId).sort((a, b) => b.finishedAt.localeCompare(a.finishedAt)).slice(0, limit)
-        .map(({ report: _r, ...rest }) => rest);
+        .map(({ report: r, ...rest }) => ({ ...rest, scheduled: Boolean((r as { drill?: { scheduled?: boolean } })?.drill?.scheduled) }));
     },
     async getReport(id) { return reports.get(id) ?? null; },
     async getDrill(id) { return drills.get(id) ?? null; },
@@ -102,8 +102,8 @@ export function backendStore(url: string): Store {
       check(await db.from('drill_reports').upsert({ id: r.id, room_id: r.roomId, finished_at: r.finishedAt, verdict: r.verdict, report: r.report }));
     },
     async listReports(roomId, limit) {
-      const { data } = check(await db.from('drill_reports').select('id, room_id, finished_at, verdict').eq('room_id', roomId).order('finished_at', { ascending: false }).limit(limit));
-      return (data ?? []).map((r: Record<string, string>) => ({ id: r.id, roomId: r.room_id, finishedAt: r.finished_at, verdict: r.verdict }));
+      const { data } = check(await db.from('drill_reports').select('id, room_id, finished_at, verdict, scheduled:report->drill->scheduled').eq('room_id', roomId).order('finished_at', { ascending: false }).limit(limit));
+      return (data ?? []).map((r: { id: string; room_id: string; finished_at: string; verdict: string; scheduled: unknown }) => ({ id: r.id, roomId: r.room_id, finishedAt: r.finished_at, verdict: r.verdict, scheduled: r.scheduled === true }));
     },
     async getReport(id) {
       const { data } = check(await db.from('drill_reports').select('id, room_id, finished_at, verdict, report').eq('id', id).maybeSingle());

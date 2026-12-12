@@ -202,7 +202,7 @@ export default function App() {
 
       <section className="panel">
         <h2>Seven-day forecast</h2>
-        <p className="rule-note">Each square is an hour, judged by the same rules. Dark green: GO with nothing on the clock. Light green: GO with something to watch. Pink: HOLD.</p>
+        <p className="rule-note">Each square is an hour, judged by the same rules. Bright green: GO with nothing on the clock. Dim green: GO with something to watch. Dark red: HOLD.</p>
         <Heatmap slots={slots} />
       </section>
     </>
