@@ -69,10 +69,10 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
         <button disabled={Boolean(running) || !canAct} onClick={() => void start(false)}>Run fire drill</button>
         <button disabled={Boolean(running) || !canAct} onClick={() => void start(true)}>Run with the refunds alarm muted</button>
         {!canAct && <span className="rule-note">Judges: sign in at the top to run a drill.</span>}
-        {view.drill && <button onClick={() => void stop()}>Clear drill</button>}
+        {view.drill && canAct && <button onClick={() => void stop()}>Clear drill</button>}
       </div>
       {aws?.services && aws.services.length > 0 && (
-        <p className="rule-note aws-line">Runs on AWS: {aws.services.join(' · ')}{aws.dashboardUrl && <> · <a href={aws.dashboardUrl} target="_blank" rel="noreferrer">dashboard</a></>}</p>
+        <p className="rule-note aws-line">Runs on AWS: {aws.services.join(' · ')}{aws.dashboardUrl && <> · <a href={aws.dashboardUrl} target="_blank" rel="noreferrer">dashboard</a> (AWS sign-in)</>}</p>
       )}
       {error && <p className="rule-note">{error}</p>}
       {view.drill && view.links && (
@@ -90,7 +90,7 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
           </ol>
           {view.done && view.report && <p className={`drill-verdict v-${view.report.verdict}`}><strong>{view.report.verdict}</strong> {view.report.summary}</p>}
           <p className="rule-note">
-            {view.drill.workflowUrl && <a href={view.drill.workflowUrl} target="_blank" rel="noreferrer">Step Functions run</a>}
+            {view.drill.workflowUrl && <><a href={view.drill.workflowUrl} target="_blank" rel="noreferrer">Step Functions run</a> (AWS sign-in)</>}
             {view.drill.workflowUrl && view.drill.reportUrl && ' · '}
             {view.drill.reportUrl && <a href={view.drill.reportUrl} target="_blank" rel="noreferrer">Drill report</a>}
           </p>

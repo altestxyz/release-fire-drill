@@ -154,3 +154,10 @@ table.stored th { background: var(--grey-bg); border-top: 0; }
   .owners button { min-width: 0; flex: 1 1 140px; }
   .cards { grid-template-columns: 1fr; }
 }
+
+.topbar button.judge { background: #fff; color: var(--ink); border: 0; border-radius: 8px; padding: .25rem .75rem; font-weight: 600; font-size: .8rem; cursor: pointer; }
+.link span, .card p { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .hero-side { order: -1; }
+  .hr { width: 9px; height: 9px; } .heatmap .row { gap: 1px; } .heatmap .day { width: 64px; }
+}
