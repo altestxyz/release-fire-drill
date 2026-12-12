@@ -1,0 +1,1210 @@
+=== Fri Dec 11 02:28:18 UTC 2026 ===
+$ aws --version
+aws-cli/2.43.5 Python/3.15.3 Darwin/25.6.0 source/arm64
+$ aws amplifygen3 app list
+NOTICE:
+aws amplifygen3 collects anonymous usage data (telemetry) to help improve the product and understand existing issues.
+This includes the command name, duration, exit status, Amplify API operations called, CLI and Python versions,
+OS platform, AWS region, and the location in the CLI's code (module, function, line) where an error occurred.
+It does NOT include your project files, command arguments, or credentials.
+To opt out, use any of the following:
+  - Run: 'aws amplifygen3 telemetry disable'
+  - Set the environment variable AWS_AMPLIFY_TELEMETRY=0
+  - Set "telemetry_enabled" to false in ~/.aws/amplify/telemetry.json
+This notice is shown only once.
+
+AWS credentials not found. Configure credentials and try again.
+$ git clone https://github.com/altestxyz/release-fire-drill
+Cloning into 'release-fire-drill'...
+$ git checkout gen3-backend
+Switched to a new branch 'gen3-backend'
+branch 'gen3-backend' set up to track 'origin/gen3-backend'.
+2635420 Move to Amplify Gen 3: /api server, Postgres tables, Bedrock integration, polling, keep-alive
+ad690f9 Compare against the release-4.1 branch
+f0c982e Backend: live GitHub collector every 15 min, Bedrock briefing with receipt check and daily cap, spend alarms, build log reporter
+2d7101d Add GitHub signal readers: tests on exact commit, late changes, owners, runbook, security, size, one-way changes
+5ea0542 Fix Amplify build: lockfile that older npm accepts, pin Node 22
+$ aws configure list
+(no profile, no access key, no region set; ~/.aws has no credentials file)
+=> BLOCKED at step 1: no AWS credentials on this Mac. Next: user runs `aws login --region us-east-2` (console sign-in, no access keys).
+Step 2 partial: cloned, on gen3-backend @ 2635420. npm ci / test / build held for user's yes (skill Critical Rule 3: first install of a cloned repo).
+=== Fri Dec 11 02:31:10 UTC 2026 (user: go) ===
+$ aws sts get-caller-identity
+{
+    "UserId": "<redacted>",
+    "Account": "<account-id>",
+    "Arn": "arn:aws:sts::<account-id>:assumed-role/<signed-in-role>"
+}
+$ aws configure list
+NAME       : VALUE                    : TYPE             : LOCATION
+profile    : <not set>                : None             : None
+access_key : <redacted>     : login            : 
+secret_key : <redacted>     : login            : 
+region     : us-east-2                : config-file      : ~/.aws/config
+$ aws amplifygen3 app list
+NAME                UPDATED AT
+release-fire-drill  2026-12-10 17:23 PST
+$ aws amplifygen3 app get --app release-fire-drill
+App overview
+  App name:         release-fire-drill
+  ARN:              arn:aws:amplifygen3:us-east-2:<account-id>:app/release-fire-drill
+  Repository:       https://github.com/altestxyz/release-fire-drill
+  Branch:           main
+  Install command:  npm ci
+  Build command:    npm run build
+  Output dir:       dist
+  Root dir:         ./
+  CreatedAt:        2026-12-10 17:23 PST
+  UpdatedAt:        2026-12-10 17:23 PST
+
+Security
+  Firewall:  Secured by default
+
+Environments
+  NAME        TYPE        URL
+  preview     PREVIEW     -
+  production  PRODUCTION  https://release-fire-drill.amplify.app
+$ npm ci
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm notice
+npm notice New major version of npm available! 10.9.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+$ npm test
+> release-fire-drill@0.0.0 test
+> vitest run
+
+
+ RUN  v5.1.2 ~/AI Project/amplify/release-fire-drill
+
+
+ Test Files  4 passed (4)
+      Tests  35 passed (35)
+   Start at  18:31:36
+   Duration  245ms (transform 57%, tests 21%, import 20%, worker 2%)
+
+$ npm run build
+dist/assets/index-BDm1DyAK.css    2.88 kB │ gzip:  1.05 kB
+dist/assets/index-CXOV3TAJ.js   236.01 kB │ gzip: 74.28 kB
+
+✓ built in 383ms
+
+> release-fire-drill@0.0.0 build:server
+> esbuild server/index.ts --bundle --platform=node --format=esm --target=node22 --outfile=server-dist/index.mjs --banner:js="import { createRequire } from 'module'; const require = createRequire(import.meta.url);"
+
+
+  server-dist/index.mjs  3.2mb ⚠️
+
+⚡ Done in 96ms
+$ (amplify.jsonc) name -> release-fire-drill; git commit; git push origin gen3-backend
+remote: 
+remote: GitHub found 15 vulnerabilities on altestxyz/release-fire-drill's default branch (2 critical, 6 high, 6 moderate, 1 low). To find out more, visit:        
+remote:      https://github.com/altestxyz/release-fire-drill/security/dependabot        
+remote: 
+To https://github.com/altestxyz/release-fire-drill
+   2635420..e13bc30  gen3-backend -> gen3-backend
+e13bc30 Set Amplify app name
+$ aws amplifygen3 env get --app release-fire-drill --env preview
+Environment: preview
+App:         release-fire-drill
+URL:         https://preview-k433--release-fire-drill.amplify.app
+
+Active deployment:
+  ID:        -
+  Status:    -
+
+Settings:
+  Rollout:           Instant
+  Auto-promote:      Enabled
+  Permissions:       Scoped
+  Git branches:      *, !main
+  Deploy on push:    Enabled
+  Deploy on PR:      Enabled
+  Deploy on fork PR: Enabled
+$ aws bedrock list-inference-profiles --type-equals SYSTEM_DEFINED --region us-east-2 (nova-micro)
+us.amazon.nova-micro-v1:0	arn:aws:bedrock:us-east-2:<account-id>:inference-profile/us.amazon.nova-micro-v1:0	ACTIVE
+$ aws amplifygen3 env edit --app release-fire-drill --env preview --deploy-on-fork-pull-request disable
+✓ Updated environment 'preview' in app 'release-fire-drill'
+  • deploy-on-fork-pull-request: disable
+$ aws amplifygen3 integration connect bedrock --name fire_drill_ai --app release-fire-drill --env preview --env production --arn arn:aws:bedrock:us-east-2:<account-id>:inference-profile/us.amazon.nova-micro-v1:0
+✓ Created Bedrock integration 'fire_drill_ai'
+  Model:      us.amazon.nova-micro-v1:0
+✓ Connected to preview
+✓ Connected to production
+
+Note: this integration's environment variables and session policy are not
+available to the app until the environment is deployed again.
+
+Next:
+  Deploy preview to apply it:
+    aws amplifygen3 deploy --env preview
+  Deploy production to apply it:
+    aws amplifygen3 deploy --env production
+$ aws bedrock-runtime converse --model-id us.amazon.nova-micro-v1:0 (Say OK) --region us-east-2
+
+aws: [ERROR]: An error occurred (ThrottlingException) when calling the Converse operation (reached max retries: 2): Too many tokens per day, please wait before trying again.
+$ aws amplifygen3 var list --app release-fire-drill -e preview
+2 variables provided by connected integrations not shown. Pass --all to list them.
+BUILD_LOG_TOKEN=<redacted>
+$ aws amplifygen3 var list --app release-fire-drill -e production
+2 variables provided by connected integrations not shown. Pass --all to list them.
+BUILD_LOG_TOKEN=<redacted>
+$ aws amplifygen3 var set MAX_AI_CALLS_PER_DAY 200 -e preview -e production
+✓ preview
+✓ production
+$ aws amplifygen3 deploy   (env: preview, default)
+Deploying to App "release-fire-drill"
+→ App "release-fire-drill" has no backend; creating it from amplify.jsonc...
+→ Uploading files
+✓ Files uploaded in 0.8s
+
+DeploymentID on7gkruylm created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/on7gkruylm
+  → Queued...
+  → In progress...
+  ✓ Migrations applied in 22s (1 applied)
+  ✓ Built in 7.3s
+  ✓ Deployed in 7.2s
+  ✓ Deployment succeeded! (39s)
+✓ Backend READY on branch source-upload: 1 migration applied (20261211030000_create_fire_drill_tables); /health answers 200 after 1s
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 2s
+Warning: Security lint NOT run: row level security on the migrated tables was not checked.
+  Why: The lint runs psql in the local backend image, and this machine has no verified one for this app yet. The first db lint pulls the image once, and every deploy after it lints without a pull. To lint without a container, use a psql 16+ on this machine: set AWS_AMPLIFY_PSQL_BIN to its path, which every deploy reads, or pass --psql <path> to 'aws amplifygen3 db lint --env preview'.
+  Run it: aws amplifygen3 db lint --env preview
+The change reaches all visitors in about 5 to 10 seconds.
+exit=0
+$ aws amplifygen3 app get --app release-fire-drill --output json (Backend)
+{
+ "MigrationsDirectory": "migrations",
+ "Status": "READY",
+ "DatabaseUsage": {
+  "MonthlyBackendCapacityUnitHours": 0.0
+ }
+}
+$ curl https://preview-k433--release-fire-drill.amplify.app/api/health
+{"ok":true}
+HTTP 200
+$ curl https://preview-k433--release-fire-drill.amplify.app/api/room
+{"roomId":"demo-checkout-4-2","signals":[{"id":"incidents","group":"health","title":"Open serious incidents","colour":"green","stopTheLine":true,"source":"simulated","detail":"No open Sev-1 or Sev-2 on checkout, payments or the orders database.","receipts":[{"label":"Incident feed (seeded)"}]},{"id":"alarms","group":"health","title":"Alarms firing or muted","colour":"green","stopTheLine":false,"source":"real","detail":"All 4 checkout alarms are armed and quiet.","receipts":[{"label":"CloudWatch alarms"}]},{"id":"status-pages","group":"health","title":"Outside services","colour":"green","stopTheLine":false,"source":"real","detail":"AWS and GitHub report no problems.","receipts":[{"label":"AWS Health","url":"https://health.aws.amazon.com/health/status"},{"label":"GitHub status","url":"https://www.githubstatus.com/"}]},{"id":"error-budget","group":"health","title":"Error budget left","colour":"green","stopTheLine":false,"source":"simulated","detail":"71% of this month's allowed downtime is left.","receipts":[{"label":"Monitoring (seeded)"}]},{"stopTheLine":false,"source":"real","id":"owners-named","group":"people","title":"Owners named","colour":"green","detail":"All 0 changed files have an owner.","receipts":[{"label":"CODEOWNERS","url":"https://github.com/altestxyz/fire-drill-demo-shop/blob/main/.github/CODEOWNERS"}]},{"id":"owners-in","group":"people","title":"Owners in the room","colour":"red","stopTheLine":true,"source":"real","detail":"Sam (payments service) has not said \"I'm in\".","receipts":[{"label":"Room roll call"}]},{"id":"on-call","group":"people","title":"On-call cover and experience","colour":"amber","stopTheLine":true,"source":"simulated","timeDependent":true,"detail":"Priya is on call and in her first week.","receipts":[{"label":"On-call rota (seeded)"}]},{"id":"people-away","group":"people","title":"People away","colour":"amber","stopTheLine":false,"source":"simulated","timeDependent":true,"detail":"Monday is a public holiday; Ravi (orders database) is off until Tuesday.","receipts":[{"label":"Public holidays","url":"https://date.nager.at/PublicHoliday/Country/US/2027"}]},{"stopTheLine":false,"source":"real","id":"runbook","group":"people","title":"Runbook exists and is current","colour":"amber","detail":"runbooks/checkout.md never mentions refunds.","receipts":[{"label":"runbooks/checkout.md","url":"https://github.com/altestxyz/fire-drill-demo-shop/blob/main/runbooks/checkout.md"}]},{"stopTheLine":false,"source":"real","id":"size","group":"change","title":"Size and spread","colour":"green","detail":"0 files and 0 lines in 0 area.","receipts":[{"label":"Diff","url":"https://github.com/altestxyz/fire-drill-demo-shop/compare/release-4.1...main"}]},{"stopTheLine":false,"source":"real","id":"one-way","group":"change","title":"One-way changes","colour":"green","detail":"No database migrations in this release.","receipts":[]},{"id":"rollback","group":"change","title":"Rollback ready","colour":"green","stopTheLine":false,"source":"real"
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/briefing
+{"text":"Rules-only summary: Owners in the room: Sam (payments service) has not said \"I'm in\".","source":"rules"}
+HTTP 200
+$ aws amplifygen3 db lint --env preview
+Docker is not running or not installed. The deployed database commands run psql in a container.
+Hint: Start Docker, which runs psql. Install Docker (https://docs.docker.com/get-docker/), then start Docker Desktop, or the Docker daemon on Linux. Or install Finch (https://runfinch.com/docs/getting-started/installation/) and re-run with AWS_AMPLIFY_CONTAINER_RUNTIME=finch, or set "containerRuntime": "finch" in amplify.local.json. Or pass --psql (or AWS_AMPLIFY_PSQL_BIN) with a psql 16+ on this machine.
+Room summary: verdict HOLD (owners-in red: Sam/payments not in). Grey: security (Could not read Dependabot alerts). size: 0 files/0 lines on release-4.1...main.
+$ aws amplifygen3 db lint --env preview  -> not run: Docker not running and no psql 16+ on this Mac.
+Not done (needs user): GITHUB_READ_TOKEN secret not set. Production not deployed.
+=== Fri Dec 11 02:42:04 UTC 2026 secrets stored by user ===
+$ aws amplifygen3 var list -e preview
+2 variables provided by connected integrations not shown. Pass --all to list them.
+BUILD_LOG_TOKEN=******
+GITHUB_READ_TOKEN=******
+MAX_AI_CALLS_PER_DAY=200
+$ aws amplifygen3 var list -e production
+2 variables provided by connected integrations not shown. Pass --all to list them.
+BUILD_LOG_TOKEN=******
+GITHUB_READ_TOKEN=******
+MAX_AI_CALLS_PER_DAY=200
+$ aws amplifygen3 deploy (preview)
+Deploying to App "release-fire-drill"
+→ Uploading files
+✓ Files uploaded in 0.8s
+
+DeploymentID 2twz5pc854 created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/2twz5pc854
+  ✓ Migrations applied in 23s (0 applied, 1 skipped)
+  ✓ Built in 5.8s
+  ✓ Deployed in 6.6s
+  ✓ Deployment succeeded! (37s)
+✓ Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 1s
+The change reaches all visitors in about 5 to 10 seconds.
+$ curl https://preview-k433--release-fire-drill.amplify.app/api/room
+verdict: HOLD ['Owners in the room: Dana (checkout service), Sam (payments service) has not said "I\'m in".']
+green simulated incidents | No open Sev-1 or Sev-2 on checkout, payments or the orders database.
+green real alarms | All 4 checkout alarms are armed and quiet.
+green real status-pages | AWS and GitHub report no problems.
+green simulated error-budget | 71% of this month's allowed downtime is left.
+green real owners-named | All 0 changed files have an owner.
+red real owners-in | Dana (checkout service), Sam (payments service) has not said "I'm in".
+amber simulated on-call | Priya is on call and in her first week.
+amber simulated people-away | Monday is a public holiday; Ravi (orders database) is off until Tuesday.
+amber real runbook | runbooks/checkout.md never mentions refunds.
+green real size | 0 files and 0 lines in 0 area.
+green real one-way | No database migrations in this release.
+green real rollback | Rollback was exercised on 4.1, 6 days ago.
+grey real security | Could not read Dependabot alerts.
+green real e2e | Passed on this exact commit.
+green real late-changes | No commits since the last full test run.
+green real recent-release | Last checkout release was 6 days ago.
+amber simulated clashes | Payments releases 7.1 at 4:00 pm today and is watched until Tuesday.
+amber real time-of-day | Friday afternoon, the day before a holiday weekend.
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/briefing
+
+=== Fri Dec 11 02:43:13 UTC 2026 coordinator brief: pull 5be763e, redeploy preview ===
+$ git pull
+Fast-forward
+ server/app.ts          | 4 ++--
+ src/engine/demoTeam.ts | 8 ++++----
+ 2 files changed, 6 insertions(+), 6 deletions(-)
+5be763e Read the sample shop's real 4.1 to 4.2 release history
+e13bc30 Set Amplify app name
+2635420 Move to Amplify Gen 3: /api server, Postgres tables, Bedrock integration, polling, keep-alive
+$ npm test
+ Test Files  4 passed (4)
+      Tests  35 passed (35)
+$ aws amplifygen3 deploy (preview)
+Deploying to App "release-fire-drill"
+→ Uploading files
+✓ Files uploaded in 0.8s
+
+DeploymentID ly7syc73kp created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/ly7syc73kp
+  ✓ Migrations applied in 1m 15s (0 applied, 1 skipped)
+  ✓ Built in 5.5s
+  ✓ Deployed in 6.2s
+  ✓ Deployment succeeded! (1m 28s)
+✓ Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200 after 1s
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 1s
+The change reaches all visitors in about 5 to 10 seconds.
+$ curl https://preview-k433--release-fire-drill.amplify.app/api/room
+verdict: HOLD ['Owners in the room: Dana (checkout service), Sam (payments service) has not said "I\'m in".'] fetchedAt 2026-12-11T02:44:44.199+00:00 stale False
+green simulated incidents | No open Sev-1 or Sev-2 on checkout, payments or the orders database.
+green real alarms | All 4 checkout alarms are armed and quiet.
+green real status-pages | AWS and GitHub report no problems.
+green simulated error-budget | 71% of this month's allowed downtime is left.
+green real owners-named | All 0 changed files have an owner.
+red real owners-in | Dana (checkout service), Sam (payments service) has not said "I'm in".
+amber simulated on-call | Priya is on call and in her first week.
+amber simulated people-away | Monday is a public holiday; Ravi (orders database) is off until Tuesday.
+amber real runbook | runbooks/checkout.md never mentions refunds.
+green real size | 0 files and 0 lines in 0 area.
+green real one-way | No database migrations in this release.
+green real rollback | Rollback was exercised on 4.1, 6 days ago.
+grey real security | Could not read Dependabot alerts.
+green real e2e | Passed on this exact commit.
+green real late-changes | No commits since the last full test run.
+green real recent-release | Last checkout release was 6 days ago.
+amber simulated clashes | Payments releases 7.1 at 4:00 pm today and is watched until Tuesday.
+amber real time-of-day | Friday afternoon, the day before a holiday weekend.
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/briefing
+{"text":"Rules-only summary: Owners in the room: Dana (checkout service), Sam (payments service) has not said \"I'm in\".","source":"rules"}
+HTTP 200
+=== Fri Dec 11 02:45:45 UTC 2026 Bedrock investigation (read-only) ===
+$ aws service-quotas list-service-quotas --service-code bedrock --region us-east-2 (tokens per day / requests per minute; Nova, Ergo, Haiku)
+Cross-region model inference requests per minute for Amazon Nova Lite	0.0	False
+Cross-region model inference requests per minute for Amazon Nova Micro	0.0	False
+Cross-region model inference requests per minute for Amazon Nova Pro	0.0	False
+Cross-region model inference requests per minute for Anthropic Claude Haiku 4.5	0.0	True
+Cross-region model inference tokens per minute for Amazon Ergo 1.0	0.0	True
+Cross-region model inference tokens per minute for Amazon Nova Lite	0.0	True
+Cross-region model inference tokens per minute for Amazon Nova Micro	0.0	True
+Cross-region model inference tokens per minute for Amazon Nova Pro	0.0	True
+Cross-region model inference tokens per minute for Anthropic Claude Haiku 4.5	0.0	True
+Cross-region model inference tokens per minute for Anthropic Claude Haiku 5.5	0.0	True
+Global cross-region model inference requests per minute for Anthropic Claude Haiku 4.5	0.0	True
+Global cross-region model inference tokens per minute for Amazon Ergo 1.0	0.0	True
+Global cross-region model inference tokens per minute for Anthropic Claude Haiku 4.5	0.0	True
+Global cross-region model inference tokens per minute for Anthropic Claude Haiku 5.5	0.0	True
+Model invocation max latency-optimized tokens per day for Amazon Nova Pro V1	0.0	False
+Model invocation max tokens per day for Amazon Nova Lite (doubled for cross-region calls)	0.0	False
+Model invocation max tokens per day for Amazon Nova Micro (doubled for cross-region calls)	0.0	False
+Model invocation max tokens per day for Amazon Nova Pro (doubled for cross-region calls)	0.0	False
+On-Demand, latency-optimized model inference requests per minute for Amazon Nova Pro V1	0.0	False
+On-Demand, latency-optimized model inference tokens per minute for Amazon Nova Pro V1	0.0	False
+On-demand latency-optimized model inference requests per minute for Anthropic Claude 3.5 Haiku	0.0	False
+On-demand latency-optimized model inference tokens per minute for Anthropic Claude 3.5 Haiku	0.0	False
+On-demand model inference requests per minute for Amazon Nova Pro	0.0	False
+On-demand model inference tokens per minute for Amazon Nova Pro	0.0	False
+$ aws service-quotas list-service-quotas --service-code bedrock --region us-east-1 (tokens per day / requests per minute; Nova, Ergo, Haiku)
+(Model customization) Sum of on demand custom model deployment requests per minute for Amazon Nova Lite	2000.0	False
+(Model customization) Sum of on demand custom model deployment requests per minute for Amazon Nova Micro	2000.0	False
+(Model customization) Sum of on demand custom model deployment requests per minute for Amazon Nova Pro	200.0	False
+(Model customization) Sum of on demand custom model deployment tokens per day for Amazon Nova Lite	5760000000.0	False
+(Model customization) Sum of on demand custom model deployment tokens per day for Amazon Nova Micro	5760000000.0	False
+(Model customization) Sum of on demand custom model deployment tokens per day for Amazon Nova Pro	1152000000.0	False
+(Model customization) Sum of on demand custom model deployment tokens per minute for Amazon Nova Lite	4000000.0	False
+(Model customization) Sum of on demand custom model deployment tokens per minute for Amazon Nova Micro	4000000.0	False
+(Model customization) Sum of on demand custom model deployment tokens per minute for Amazon Nova Pro	800000.0	False
+Cross-Region model inference requests per minute for Anthropic Claude 3.5 Haiku	2000.0	False
+Cross-Region model inference tokens per minute for Anthropic Claude 3.5 Haiku	4000000.0	True
+Cross-region model inference requests per minute for Amazon Nova Lite	4000.0	False
+Cross-region model inference requests per minute for Amazon Nova Micro	4000.0	False
+Cross-region model inference requests per minute for Amazon Nova Pro	500.0	False
+Cross-region model inference requests per minute for Anthropic Claude Haiku 4.5	10000.0	True
+Cross-region model inference tokens per minute for Amazon Ergo 1.0	10000000.0	True
+Cross-region model inference tokens per minute for Amazon Nova Lite	8000000.0	True
+Cross-region model inference tokens per minute for Amazon Nova Micro	8000000.0	True
+Cross-region model inference tokens per minute for Amazon Nova Pro	2000000.0	True
+Cross-region model inference tokens per minute for Anthropic Claude Haiku 4.5	5000000.0	True
+Cross-region model inference tokens per minute for Anthropic Claude Haiku 5.5	10000000.0	True
+Global cross-region model inference requests per minute for Anthropic Claude Haiku 4.5	10000.0	True
+Global cross-region model inference tokens per minute for Amazon Ergo 1.0	10000000.0	True
+Global cross-region model inference tokens per minute for Anthropic Claude Haiku 4.5	5000000.0	True
+Global cross-region model inference tokens per minute for Anthropic Claude Haiku 5.5	10000000.0	True
+Model invocation max latency-optimized tokens per day for Amazon Nova Pro V1	57600000.0	False
+Model invocation max tokens per day for Amazon Nova Lite (doubled for cross-region calls)	5760000000.0	False
+Model invocation max tokens per day for Amazon Nova Micro (doubled for cross-region calls)	5760000000.0	False
+Model invocation max tokens per day for Amazon Nova Pro (doubled for cross-region calls)	1440000000.0	False
+Model invocation max tokens per day for Anthropic Claude 3.5 Haiku (doubled for cross-region calls)	2880000000.0	False
+On-Demand, latency-optimized model inference requests per minute for Amazon Nova Pro V1	10.0	False
+On-Demand, latency-optimized model inference tokens per minute for Amazon Nova Pro V1	40000.0	False
+On-demand latency-optimized model inference requests per minute for Anthropic Claude 3.5 Haiku	100.0	False
+On-demand latency-optimized model inference tokens per minute for Anthropic Claude 3.5 Haiku	500000.0	False
+On-demand model inference requests per minute for Amazon Nova Lite	2000.0	False
+On-demand model inference requests per minute for Amazon Nova Micro	2000.0	False
+On-demand model inference requests per minute for Amazon Nova Pro	250.0	False
+On-demand model inference requests per minute for Anthropic Claude 3.5 Haiku	1000.0	False
+On-demand model inference tokens per minute for Amazon Nova Lite	4000000.0	False
+On-demand model inference tokens per minute for Amazon Nova Micro	4000000.0	False
+On-demand model inference tokens per minute for Amazon Nova Pro	1000000.0	False
+On-demand model inference tokens per minute for Anthropic Claude 3.5 Haiku	2000000.0	False
+$ aws bedrock list-inference-profiles --type-equals SYSTEM_DEFINED --region us-east-2 (ergo|nova)
+us.amazon.nova-micro-v1:0	ACTIVE
+us.amazon.nova-lite-v1:0	ACTIVE
+us.amazon.ergo-1.0	ACTIVE
+global.amazon.ergo-1.0	ACTIVE
+$ aws bedrock list-inference-profiles --type-equals SYSTEM_DEFINED --region us-east-1 (ergo|nova)
+us.amazon.nova-micro-v1:0	ACTIVE
+us.amazon.nova-lite-v1:0	ACTIVE
+us.amazon.ergo-1.0	ACTIVE
+global.amazon.ergo-1.0	ACTIVE
+$ aws bedrock-runtime converse --model-id us.amazon.nova-lite-v1:0 --region us-east-2 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (ThrottlingException) when calling the Converse operation (reached max retries: 2): Too many tokens per day, please wait before trying again.
+$ aws bedrock-runtime converse --model-id us.amazon.ergo-1.0 --region us-east-2 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Converse operation: amazon.ergo-1.0 is not available for this account. You can explore other available models on Amazon Bedrock. For additional access options, contact AWS Sales at https://aws.amazon.com/contact-us/sales-support/
+$ aws bedrock-runtime converse --model-id global.amazon.ergo-1.0 --region us-east-2 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Converse operation: amazon.ergo-1.0 is not available for this account. You can explore other available models on Amazon Bedrock. For additional access options, contact AWS Sales at https://aws.amazon.com/contact-us/sales-support/
+$ aws bedrock-runtime converse --model-id us.amazon.nova-lite-v1:0 --region us-east-1 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Converse operation: Your account is currently being verified. Verification normally takes less than 2 hours. Until your account is verified, you may not have access to this operation. If you are still receiving this message after more than 2 hours, please let us know by writing to <email>. We appreciate your patience.
+$ aws bedrock-runtime converse --model-id us.amazon.ergo-1.0 --region us-east-1 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Converse operation: Your account is currently being verified. Verification normally takes less than 2 hours. Until your account is verified, you may not have access to this operation. If you are still receiving this message after more than 2 hours, please let us know by writing to <email>. We appreciate your patience.
+$ aws bedrock-runtime converse --model-id global.amazon.ergo-1.0 --region us-east-1 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the Converse operation: Your account is currently being verified. Verification normally takes less than 2 hours. Until your account is verified, you may not have access to this operation. If you are still receiving this message after more than 2 hours, please let us know by writing to <email>. We appreciate your patience.
+$ aws freetier get-account-plan-state --region us-east-1
+{
+    "accountId": "<account-id>",
+    "accountPlanType": "FREE",
+    "accountPlanStatus": "ACTIVE",
+    "accountPlanRemainingCredits": {
+        "amount": 120.0,
+        "unit": "USD"
+    },
+    "accountPlanExpirationDate": "2027-06-07T07:21:00.260000+00:00"
+}
+$ aws support describe-severity-levels --region us-east-1
+
+aws: [ERROR]: An error occurred (SubscriptionRequiredException) when calling the DescribeSeverityLevels operation: Amazon Web Services Premium Support Subscription is required to use this service.
+=== Fri Dec 11 02:46:53 UTC 2026 $ curl https://preview-k433--release-fire-drill.amplify.app/api/room (after snapshot expiry)
+verdict: HOLD ['Owners in the room: Dana (checkout service), Sam (payments service) has not said "I\'m in".'] watch: [] fetchedAt 2026-12-11T02:44:44.199+00:00 stale False
+green alarms | All 4 checkout alarms are armed and quiet.
+green status-pages | AWS and GitHub report no problems.
+green owners-named | All 0 changed files have an owner.
+red owners-in | Dana (checkout service), Sam (payments service) has not said "I'm in".
+amber runbook | runbooks/checkout.md never mentions refunds.
+green size | 0 files and 0 lines in 0 area.
+green one-way | No database migrations in this release.
+green rollback | Rollback was exercised on 4.1, 6 days ago.
+grey security | Could not read Dependabot alerts.
+green e2e | Passed on this exact commit.
+green late-changes | No commits since the last full test run.
+green recent-release | Last checkout release was 6 days ago.
+amber time-of-day | Friday afternoon, the day before a holiday weekend.
+=== Fri Dec 11 02:50:08 UTC 2026 $ curl https://preview-k433--release-fire-drill.amplify.app/api/room (snapshot expired)
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/briefing
+{"text":"Rules-only summary: Owners in the room: Dana (checkout service), Sam (payments service) has not said \"I'm in\".","source":"rules"}
+=== Fri Dec 11 02:50:22 UTC 2026 $ curl https://preview-k433--release-fire-drill.amplify.app/api/room (retry)
+verdict: HOLD ['Owners in the room: Dana (checkout service), Sam (payments service) has not said "I\'m in".'] watch: [] fetchedAt 2026-12-11T02:49:47.199+00:00 stale False
+green alarms | All 4 checkout alarms are armed and quiet.
+green status-pages | AWS and GitHub report no problems.
+green owners-named | All 0 changed files have an owner.
+red owners-in | Dana (checkout service), Sam (payments service) has not said "I'm in".
+amber runbook | runbooks/checkout.md never mentions refunds.
+green size | 0 files and 0 lines in 0 area.
+green one-way | No database migrations in this release.
+green rollback | Rollback was exercised on 4.1, 6 days ago.
+grey security | Could not read Dependabot alerts.
+green e2e | Passed on this exact commit.
+green late-changes | No commits since the last full test run.
+green recent-release | Last checkout release was 6 days ago.
+amber time-of-day | Friday afternoon, the day before a holiday weekend.
+=== Fri Dec 11 02:50:38 UTC 2026 cause: stale local server-dist (built before pull) was uploaded as-is ===
+$ npm run build
+  server-dist/index.mjs  3.2mb ⚠️
+
+⚡ Done in 118ms
+2
+$ aws amplifygen3 deploy (preview)
+Deploying to App "release-fire-drill"
+→ Uploading files
+✓ Files uploaded in 0.8s
+
+DeploymentID krilywfsme created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/krilywfsme
+  ✓ Migrations applied in 19s (0 applied, 1 skipped)
+  ✓ Built in 5.9s
+  ✓ Deployed in 7.5s
+  ✓ Deployment succeeded! (35s)
+✓ Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 1s
+The change reaches all visitors in about 5 to 10 seconds.
+=== Fri Dec 11 02:51:50 UTC 2026 $ curl https://preview-k433--release-fire-drill.amplify.app/api/room (after rebuilt deploy)
+verdict: HOLD ['Owners in the room: Dana (checkout service), Sam (payments service) has not said "I\'m in".'] watch: [] fetchedAt 2026-12-11T02:49:47.199+00:00 stale False
+green alarms | All 4 checkout alarms are armed and quiet.
+green status-pages | AWS and GitHub report no problems.
+green owners-named | All 0 changed files have an owner.
+red owners-in | Dana (checkout service), Sam (payments service) has not said "I'm in".
+amber runbook | runbooks/checkout.md never mentions refunds.
+green size | 0 files and 0 lines in 0 area.
+green one-way | No database migrations in this release.
+green rollback | Rollback was exercised on 4.1, 6 days ago.
+grey security | Could not read Dependabot alerts.
+green e2e | Passed on this exact commit.
+green late-changes | No commits since the last full test run.
+green recent-release | Last checkout release was 6 days ago.
+amber time-of-day | Friday afternoon, the day before a holiday weekend.
+=== Fri Dec 11 02:55:03 UTC 2026 $ curl https://preview-k433--release-fire-drill.amplify.app/api/room (old snapshot expired)
+verdict: HOLD ['Owners in the room: Dana (checkout service), Sam (payments service) has not said "I\'m in".', 'End-to-end tests: Passed, but on an older commit (072d811), not the one being shipped.'] watch: [] fetchedAt 2026-12-11T02:55:04.735Z stale False
+green alarms | All 4 checkout alarms are armed and quiet.
+green status-pages | AWS and GitHub report no problems.
+amber owners-named | No owner for: package.json, test/shop.test.js.
+red owners-in | Dana (checkout service), Sam (payments service) has not said "I'm in".
+amber runbook | runbooks/checkout.md never mentions refunds.
+green size | 6 files and 47 lines in 4 areas.
+green one-way | 1 migration, each with a way back.
+green rollback | Rollback was exercised on 4.1, 6 days ago.
+green security | No open Dependabot alerts.
+red e2e | Passed, but on an older commit (072d811), not the one being shipped.
+amber late-changes | 3 commits merged after the last full test run.
+green recent-release | Last checkout release was 6 days ago.
+amber time-of-day | Friday afternoon, the day before a holiday weekend.
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/briefing
+{"text":"Rules-only summary: Owners in the room: Dana (checkout service), Sam (payments service) has not said \"I'm in\". End-to-end tests: Passed, but on an older commit (072d811), not the one being shipped.","source":"rules"}
+=== Fri Dec 11 02:56:43 UTC 2026 user approved: move Bedrock to us-east-1 once verified ===
+$ aws bedrock-runtime converse --model-id us.amazon.nova-micro-v1:0 --region us-east-1 --inference-config maxTokens=5 (Say OK)
+
+aws: [ERROR]: An error occurred (ThrottlingException) when calling the Converse operation (reached max retries: 2): Too many tokens per day, please wait before trying again.
+$ aws service-quotas get-service-quota (us-east-1, Nova Micro tokens per day) via list
+Cross-region model inference tokens per minute for Amazon Nova Micro	0.0
+On-demand model inference tokens per minute for Amazon Nova Micro	0.0
+Records per batch inference job for Nova Micro V1	100000.0
+Minimum number of records per batch inference job for Nova Micro V1	100.0
+Model units per provisioned model for the 128k context length variant for Amazon Nova Micro	0.0
+Sum of in-progress and submitted batch inference jobs using a base model for Nova Micro V1	100.0
+Batch inference job size (in GB) for Nova Micro V1	5.0
+Records per input file per batch inference job for Nova Micro V1	100000.0
+Batch inference input file size (in GB) for Nova Micro V1	1.0
+Cross-region model inference requests per minute for Amazon Nova Micro	0.0
+On-demand model inference requests per minute for Amazon Nova Micro	0.0
+Model units per provisioned model for the 24k context length variant for Amazon Nova Micro 	0.0
+Model invocation max tokens per day for Amazon Nova Micro (doubled for cross-region calls)	0.0
+$ aws service-quotas list-aws-default-service-quotas (us-east-1, Nova Micro tokens per day)
+(Model customization) Sum of on demand custom model deployment tokens per day for Amazon Nova Micro	5760000000.0
+Model invocation max tokens per day for Amazon Nova Micro (doubled for cross-region calls)	5760000000.0
+$ converse amazon.nova-micro-v1:0 (in-region, no profile) us-east-1
+aws: [ERROR]: An error occurred (ThrottlingException) when calling the Converse operation (reached max retries: 2): Too many tokens per day, please wait before trying again.
+=> Not switched: us-east-1 call throttled; applied Nova Micro quotas in us-east-1 are now 0 (AWS default 5,760,000,000/day). No integration deleted or created; no deploy.
+=== 2026-12-11 03:1x UTC: sample AI briefing (no Bedrock call) ===
+Built the exact briefingPrompt() from live preview /api/room; wrote a sample answer; ran checkBriefing(): kept 4, dropped 2.
+Found: sentence splitter breaks on "7.1" (decimal point), mangling one kept sentence.
+Found: alarms, status-pages, rollback, recent-release are fixed values in src/engine/demoTeam.ts but labelled source "real".
+=== Fri Dec 11 03:23:46 UTC 2026 Slack: pull 912d35b, test, build, deploy preview ===
+$ aws amplifygen3 var list -e preview (names only)
+{'Key': 'BUILD_LOG_TOKEN', 'Type': 'SENSITIVE', 'Scope': 'ALL'}
+{'Key': 'GITHUB_READ_TOKEN', 'Type': 'SENSITIVE', 'Scope': 'ALL'}
+{'Key': 'MAX_AI_CALLS_PER_DAY', 'Type': 'PLAINTEXT', 'Scope': 'ALL'}
+{'Key': 'SLACK_WEBHOOK_URL', 'Type': 'SENSITIVE', 'Scope': 'ALL'}
+$ npm ci
+added 133 packages, and audited 134 packages in 9s
+found 0 vulnerabilities
+$ npm test
+ Test Files  5 passed (5)
+      Tests  41 passed (41)
+$ npm run build
+
+⚡ Done in 213ms
+$ aws amplifygen3 deploy (preview)
+Deploying to App "release-fire-drill"
+→ Uploading files
+✓ Files uploaded in 0.7s
+
+DeploymentID hllqx7od3d created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/hllqx7od3d
+  ✓ Migrations applied in 7.8s (0 applied, 1 skipped)
+  ✓ Built in 7.7s
+  ✓ Deployed in 7.7s
+  ✓ Deployment succeeded! (25s)
+✓ Backend READY on branch source-upload: no new migrations, 1 already applied; /health answers 200 after 4s
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 5s
+The change reaches all visitors in about 5 to 10 seconds.
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/slack/post
+Internal Server Error
+HTTP 500
+$ aws amplifygen3 logs get --app release-fire-drill -e preview --since 5m
+[nodejs] Starting server on 0.0.0.0:3000 (startupTimeout=30000ms, gracePeriod=500ms)
+{"timestamp":"2026-12-11T03:25:00.075Z","level":"INFO","message":"{\"msg\":\"listening\",\"url\":\"http://localhost:3000\",\"backend\":true,\"ai\":\"bedrock:us.amazon.nova-micro-v1:0\"}","region":"us-east-2"}
+$ curl -X POST .../api/slack/post (retry)
+Internal Server Error
+HTTP 500
+$ aws amplifygen3 logs get -e preview --since 10m
+[nodejs] Shutdown complete after 500ms grace period
+[nodejs] Starting server on 0.0.0.0:3000 (startupTimeout=30000ms, gracePeriod=500ms)
+{"timestamp":"2026-12-11T03:25:00.075Z","level":"INFO","message":"{\"msg\":\"listening\",\"url\":\"http://localhost:3000\",\"backend\":true,\"ai\":\"bedrock:us.amazon.nova-micro-v1:0\"}","region":"us-east-2"}
+{"timestamp":"2026-12-11T03:25:03.853Z","level":"ERROR","message":{"errorType":"TypeError","errorMessage":"Failed to parse URL from <redacted 32-hex value>","stackTrace":["TypeError: Failed to parse URL from <redacted 32-hex value>"]},"requestId":"ZXWJM5EINYZU7TO2HBH4TVYH6U","endpointName":"523bb6ee409f43f985a0","region":"us-east-2"}
+$ aws amplifygen3 logs get --log-type access -e preview --since 10m (slack)
+NOTE: SLACK_WEBHOOK_URL held a value that was not a Slack URL; it was replaced.
+=== Fri Dec 11 03:29:26 UTC 2026 user: Slack secrets fixed ===
+$ aws amplifygen3 var list -e preview/production (names+types only)
+-- preview
+BUILD_LOG_TOKEN SENSITIVE
+GITHUB_READ_TOKEN SENSITIVE
+MAX_AI_CALLS_PER_DAY PLAINTEXT
+SLACK_SIGNING_SECRET SENSITIVE
+SLACK_WEBHOOK_URL SENSITIVE
+-- production
+BUILD_LOG_TOKEN SENSITIVE
+GITHUB_READ_TOKEN SENSITIVE
+MAX_AI_CALLS_PER_DAY PLAINTEXT
+SLACK_SIGNING_SECRET SENSITIVE
+SLACK_WEBHOOK_URL SENSITIVE
+fb52b99 Slack: refuse non-Slack webhook values without logging them, one post a minute
+      Tests  42 passed (42)
+build ok
+$ aws amplifygen3 deploy (preview)
+DeploymentID mhlc6fkvko created in Environment preview!
+  ✓ Deployment succeeded! (41s)
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/slack/post
+{"ok":true}
+HTTP 200
+=== Fri Dec 11 03:32:09 UTC 2026 after Slack tap ===
+$ curl https://preview-k433--release-fire-drill.amplify.app/api/room
+signoffs {'checkout': False, 'payments': True, 'database': True}
+verdict HOLD ['Owners in the room: Dana (checkout service) has not said "I\'m in".', 'End-to-end tests: Passed, but on an older commit (072d811), not the one being shipped.']
+$ aws amplifygen3 logs get --log-type access -e preview --since 15m (slack paths, status only)
+$ aws amplifygen3 logs get -e preview --since 15m --filter ERROR
+"errorType":"TypeError"
+"errorMessage":"Failed to parse URL from <redacted>
+"errorType":"TypeError"
+"errorMessage":"Failed to parse URL from <redacted>
+access logs: not configured for preview (not turned on). No new ERROR lines since fb52b99 deploy (only the two 03:25 ones).
+$ curl -X POST https://preview-k433--release-fire-drill.amplify.app/api/reset-demo
+signoffs {'checkout': True, 'payments': False, 'database': True}
+verdict HOLD ['Owners in the room: Sam (payments service) has not said "I\'m in".', 'End-to-end tests: Passed, but on an older commit (072d811), not the one being shipped.']
+=== Fri Dec 11 07:02:52 UTC 2026 live fire drill (4749c82) ===
+<account-id>
+$ aws amplifygen3 migration list --env preview
+Migrations for environment 'preview' of app 'release-fire-drill': 2 applied, 0 pending
+  Latest migration run: SUCCEEDED (deployment owts896bkx)
+
+  MIGRATION                                STATUS   APPLIED AT            DEPLOYMENT
+  20261211030000_create_fire_drill_tables  applied  2026-12-10 18:39 PST  67719v8z3k
+  20261211070000_add_drills                applied  2026-12-10 23:02 PST  owts896bkx
+$ aws amplifygen3 deployment list -e preview
+DEPLOYMENT ID        ENVIRONMENT  STATUS       CREATED AT            URL
+owts896bkx (ACTIVE)  preview      IN_PROGRESS  2026-12-10 23:02 PST
+mhlc6fkvko           preview      SUCCEEDED    2026-12-10 19:29 PST  https://mhlc6fkvko--release-fire-drill.amplify.app
+eg4z4tyoa8           preview      SUCCEEDED    2026-12-10 19:26 PST  https://eg4z4tyoa8--release-fire-drill.amplify.app
+hllqx7od3d           preview      SUCCEEDED    2026-12-10 19:24 PST  https://hllqx7od3d--release-fire-drill.amplify.app
+95i53tqbsy           preview      SUCCEEDED    2026-12-10 19:12 PST  https://95i53tqbsy--release-fire-drill.amplify.app
+git push deployed owts896bkx (SUCCEEDED, 4749c82); migration 20261211070000_add_drills applied. Local: 47/47 tests.
+$ POST https://preview-k433--release-fire-drill.amplify.app/api/reset-demo
+HTTP 200
+$ POST https://preview-k433--release-fire-drill.amplify.app/api/drill/start
+{"drill":{"id":"drill-mxin3eyh","startedAt":"2026-12-11T07:03:28.889Z","finishedAt":null,"alarmMuted":false,"requests":0,"errors":0,"paged":false},"links":[{"id":"alarm","title":"Alarm fires","status":"running","detail":"0 of 3 failed refunds needed to fire…"},{"id":"page","title":"On-call answers","status":"running","detail":"Waiting for the alarm."},{"id":"owner","title":"Owner known","status":"ok","detail":"CODEOWNERS names an owner for the refunds code."},{"id":"runbook","title":"Runbook covers it","status":"broken","detail":"runbooks/checkout.md never mentions refunds."},{"id":"rollback
+HTTP 200
+--- t+3s GET /api/drill
+{"drill":{"id":"drill-mxin3eyh","startedAt":"2026-12-11T07:03:28.889Z","finishedAt":null,"alarmMuted":false,"requests":1,"errors":1,"paged":false},"links":[{"id":"alarm","title":"Alarm fires","status":"running","detail":"1 of 3 failed refunds needed to fire…"},{"id":"page","title":"On-call answers","status":"running","detail":"Waiting for the alarm."},{"id":"owner","title":"Owner known","status":"ok","detail":"CODEOWNERS names an owner for the refunds code."},{"id":"runbook","title":"Runbook covers it","status":"broken","detail":"runbooks/checkout.md never mentions refunds."},{"id":"rollback","title":"Rollback possible","status":"ok","detail":"1 migration, each with a way back."},{"id":"fi
+
+--- t+6s GET /api/drill
+{"drill":{"id":"drill-mxin3eyh","startedAt":"2026-12-11T07:03:28.889Z","finishedAt":null,"alarmMuted":false,"requests":2,"errors":2,"paged":false},"links":[{"id":"alarm","title":"Alarm fires","status":"running","detail":"2 of 3 failed refunds needed to fire…"},{"id":"page","title":"On-call answers","status":"running","detail":"Waiting for the alarm."},{"id":"owner","title":"Owner known","status":"ok","detail":"CODEOWNERS names an owner for the refunds code."},{"id":"runbook","title":"Runbook covers it","status":"broken","detail":"runbooks/checkout.md never mentions refunds."},{"id":"rollback","title":"Rollback possible","status":"ok","detail":"1 migration, each with a way back."},{"id":"fi
+
+--- t+9s GET /api/drill
+
+--- t+12s GET /api/drill
+
+--- t+15s GET /api/drill
+{"drill":{"id":"drill-mxin3eyh","startedAt":"2026-12-11T07:03:28.889Z","finishedAt":null,"alarmMuted":false,"requests":3,"errors":3,"paged":true},"links":[{"id":"alarm","title":"Alarm fires","status":"ok","atSeconds":17,"detail":"Refund errors alarm fired after 17 s (3 failed refunds)."},{"id":"page","title":"On-call answers","status":"running","detail":"Paged in Slack, waiting for \"I'm on it\"…"},{"id":"owner","title":"Owner known","status":"ok","detail":"CODEOWNERS names an owner for the refunds code."},{"id":"runbook","title":"Runbook covers it","status":"broken","detail":"runbooks/checkout.md never mentions refunds."},{"id":"rollback","title":"Rollback possible","status":"ok","detail"
+
+--- t+18s GET /api/drill
+{"drill":{"id":"drill-mxin3eyh","startedAt":"2026-12-11T07:03:28.889Z","finishedAt":null,"alarmMuted":false,"requests":4,"errors":4,"paged":true},"links":[{"id":"alarm","title":"Alarm fires","status":"ok","atSeconds":17,"detail":"Refund errors alarm fired after 17 s (4 failed refunds)."},{"id":"page","title":"On-call answers","status":"running","detail":"Paged in Slack, waiting for \"I'm on it\"…"},{"id":"owner","title":"Owner known","status":"ok","detail":"CODEOWNERS names an owner for the refunds code."},{"id":"runbook","title":"Runbook covers it","status":"broken","detail":"runbooks/checkout.md never mentions refunds."},{"id":"rollback","title":"Rollback possible","status":"ok","detail"
+
+(t+9s and t+12s polls returned empty bodies)
+GET /api/drill HTTP 200 0.286240s
+GET /api/drill HTTP 200 0.291326s
+GET /api/drill HTTP 200 0.246772s
+{'drill': {'id': 'drill-mxin3eyh', 'startedAt': '2026-12-11T07:03:28.889Z', 'finishedAt': None, 'alarmMuted': False, 'requests': 8, 'errors': 8, 'paged': True}, 'report': {'verdict': 'HOLD', 'firstBreak': 'runbook', 'timeToAlarm': 17, 'fixUnseen': False, 'summary': 'The chain breaks at "Runbook covers it".'}, 'done': False}
+ok alarm | Refund errors alarm fired after 17 s (8 failed refunds).
+running page | Paged in Slack, waiting for "I'm on it"…
+ok owner | CODEOWNERS names an owner for the refunds code.
+broken runbook | runbooks/checkout.md never mentions refunds.
+ok rollback | 1 migration, each with a way back.
+waiting fix | Fix agent runs after the drill (coming next).
+[nodejs] Starting server on 0.0.0.0:3000 (startupTimeout=30000ms, gracePeriod=500ms)
+=== Fri Dec 11 07:06:26 UTC 2026 user tapped I'm on it ===
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/drill
+{'drill': {'id': 'drill-mxin3eyh', 'startedAt': '2026-12-11T07:03:28.889Z', 'finishedAt': '2026-12-11T07:06:26.885Z', 'alarmMuted': False, 'requests': 9, 'errors': 9, 'paged': True}, 'report': {'verdict': 'HOLD', 'firstBreak': 'runbook', 'timeToAlarm': 17, 'fixUnseen': False, 'summary': 'The chain breaks at "Runbook covers it".'}, 'done': True}
+ok alarm | Refund errors alarm fired after 17 s (9 failed refunds).
+ok page | <slack-user> answered the Slack page after 121 s.
+ok owner | CODEOWNERS names an owner for the refunds code.
+broken runbook | runbooks/checkout.md never mentions refunds.
+ok rollback | 1 migration, each with a way back.
+waiting fix | Fix agent runs after the drill (coming next).
+$ POST https://preview-k433--release-fire-drill.amplify.app/api/drill/stop
+{"drill":null}
+HTTP 200
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/drill
+{"drill":null}
+=== Fri Dec 11 07:09:12 UTC 2026 user approved (card): preview-only IAM role + real CloudWatch alarm ===
+$ git pull
+33e7929 Drive the fire drill from a real CloudWatch alarm
+$ npm ci && npm test
+found 0 vulnerabilities
+      Tests  56 passed (56)
+$ cat infra/cloudwatch/alarm.json
+{
+  "AlarmName": "fire-drill-refund-errors",
+  "AlarmDescription": "Fire drill practice copy: 3 or more failed refunds in a minute",
+  "Namespace": "FireDrill",
+  "MetricName": "RefundErrors",
+  "Dimensions": [{ "Name": "Service", "Value": "checkout-practice" }],
+  "Statistic": "Sum",
+  "Period": 60,
+  "EvaluationPeriods": 1,
+  "DatapointsToAlarm": 1,
+  "Threshold": 3,
+  "ComparisonOperator": "GreaterThanOrEqualToThreshold",
+  "TreatMissingData": "notBreaching",
+  "ActionsEnabled": true
+}
+$ aws cloudwatch put-metric-alarm --cli-input-json file://infra/cloudwatch/alarm.json --region us-east-2
+ok
+$ aws cloudwatch describe-alarms --alarm-names fire-drill-refund-errors --region us-east-2
+arn:aws:cloudwatch:us-east-2:<account-id>:alarm:fire-drill-refund-errors	INSUFFICIENT_DATA	True
+$ aws amplifygen3 env get -e preview / production (role + mode)
+{'EnvironmentRoleArn': 'arn:aws:iam::<account-id>:role/AmplifyGen3Execution-release-fire-drill-preview-d3fc', 'EnvironmentRolePermissionMode': 'SCOPED'}
+{'EnvironmentRoleArn': 'arn:aws:iam::<account-id>:role/AmplifyGen3Execution-release-fire-drill-production-5b8d', 'EnvironmentRolePermissionMode': 'SCOPED'}
+$ (wrote infra/cloudwatch/trust.json, perms.json; Access Analyzer validate-policy: no findings)
+$ git push origin gen3-backend
+   33e7929..4539f9a  gen3-backend -> gen3-backend
+$ aws iam create-role --role-name release-fire-drill-preview-amplify --assume-role-policy-document file://infra/cloudwatch/trust.json
+arn:aws:iam::<account-id>:role/release-fire-drill-preview-amplify
+$ aws iam put-role-policy --role-name release-fire-drill-preview-amplify --policy-name baseline --policy-document file://infra/cloudwatch/perms.json
+ok
+$ aws iam simulate-principal-policy (cloudwatch actions on the alarm)
+cloudwatch:DescribeAlarms	allowed
+cloudwatch:EnableAlarmActions	explicitDeny
+cloudwatch:DisableAlarmActions	explicitDeny
+cloudwatch:SetAlarmState	explicitDeny
+cloudwatch:PutMetricData	explicitDeny
+$ simulate-principal-policy -> explicitDeny for Enable/DisableAlarmActions, SetAlarmState, PutMetricData; MatchedStatements []; OrganizationsDecisionDetail AllowedByOrganizations=False
+$ aws cloudwatch set-alarm-state (as signed-in user)
+ok
+$ aws cloudwatch disable-alarm-actions / enable-alarm-actions (as signed-in user)
+ok
+ok
+$ aws cloudwatch put-metric-data FireDrill/RefundErrors=0 (as signed-in user)
+ok
+o-3gyg6tfwyh	ALL
+
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the ListPoliciesForTarget operation: You don't have permissions to access this resource.
+$ simulator also reports explicitDeny (Organizations) for AccountFullAccessRole, yet the same calls succeeded for it: simulator unreliable here; proceed
+$ aws amplifygen3 env edit --app release-fire-drill --env preview --role-arn arn:aws:iam::<account-id>:role/release-fire-drill-preview-amplify
+✓ Updated environment 'preview' in app 'release-fire-drill'
+  • role-arn: arn:aws:iam::<account-id>:role/release-fire-drill-preview-amplify
+$ aws amplifygen3 env edit --app release-fire-drill --env preview --role-permissions-mode full
+✓ Updated environment 'preview' in app 'release-fire-drill'
+  • role-permissions-mode: FULL
+$ aws amplifygen3 var set CW_ALARM_NAME fire-drill-refund-errors -e preview
+✓ Set CW_ALARM_NAME in preview environment
+? {'EnvironmentRoleArn': 'arn:aws:iam::<account-id>:role/release-fire-drill-preview-amplify', 'EnvironmentRolePermissionMode': 'FULL'}
+? {'EnvironmentRoleArn': 'arn:aws:iam::<account-id>:role/AmplifyGen3Execution-release-fire-drill-production-5b8d', 'EnvironmentRolePermissionMode': 'SCOPED'}
+5tpmkh9g3r           preview      IN_PROGRESS  2026-12-10 23:10 PST
+8idn9jfa4b (ACTIVE)  preview      SUCCEEDED    2026-12-10 23:08 PST  https://8idn9jfa4b--release-fire-drill.amplify.app
+build ok
+$ aws amplifygen3 deploy (preview)
+Deploying to App "release-fire-drill"
+✓ Files uploaded in 0.7s
+
+DeploymentID k34djsuxsy created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/k34djsuxsy
+  ✓ Migrations applied in 5.6s (1 applied, 1 skipped)
+  ✓ Built in 7.7s
+  ✓ Deployed in 6.2s
+  ✓ Deployment succeeded! (21s)
+✓ Backend READY on branch source-upload: 1 migration applied (20261211070000_add_drills), 1 already applied; /health answers 200
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 1s
+Warning: Security lint NOT run: row level security on the migrated tables was not checked.
+  Why: The lint runs psql in the local backend image, and this machine has no verified one for this app yet. The first db lint pulls the image once, and every deploy after it lints without a pull. To lint without a container, use a psql 16+ on this machine: set AWS_AMPLIFY_PSQL_BIN to its path, which every deploy reads, or pass --psql <path> to 'aws amplifygen3 db lint --env preview'.
+  Run it: aws amplifygen3 db lint --env preview
+The change reaches all visitors in about 5 to 10 seconds.
+k34djsuxsy (ACTIVE)  preview      SUCCEEDED  2026-12-10 23:11 PST  https://k34djsuxsy--release-fire-drill.amplify.app
+5tpmkh9g3r           preview      SUCCEEDED  2026-12-10 23:10 PST  https://5tpmkh9g3r--release-fire-drill.amplify.app
+8idn9jfa4b           preview      SUCCEEDED  2026-12-10 23:08 PST  https://8idn9jfa4b--release-fire-drill.amplify.app
+$ aws amplifygen3 logs get -e preview --since 5m (startup)
+{"timestamp":"2026-12-11T07:03:27.461Z","level":"INFO","message":"{\"msg\":\"listening\",\"url\":\"http://localhost:3000\",\"backend\":true,\"ai\":\"bedrock:us.amazon.nova-micro-v1:0\"}","region":"us-east-2"}
+{"timestamp":"2026-12-11T07:05:30.034Z","level":"INFO","message":"{\"msg\":\"listening\",\"url\":\"http://localhost:3000\",\"backend\":true,\"ai\":\"bedrock:us.amazon.nova-micro-v1:0\"}","region":"us-east-2"}
+{"timestamp":"2026-12-11T07:12:29.775Z","level":"INFO","message":"{\"msg\":\"listening\",\"url\":\"http://localhost:3000\",\"backend\":true,\"ai\":\"bedrock:us.amazon.nova-micro-v1:0\",\"alarm\":\"fire-drill-refund-errors\"}","region":"us-east-2"}
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/room (alarms card)
+alarms green real | The refunds alarm is armed and quiet.
+status-pages red real | Slack: Hybrid Post-Quantum Encryption Updates.
+rollback green real | The runbook has roll-back steps and all 1 migration has a down file.
+recent-release amber real | The previous release (stable-4.1) shipped 5 hours ago and may still be under watch.
+verdict HOLD
+=== Fri Dec 11 07:12:49 UTC 2026 normal drill (CloudWatch) ===
+reset-demo HTTP 200
+drill/start HTTP 200
+t+3s: alarm=running | 1 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+6s: alarm=running | 2 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+9s: alarm=running | 3 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+12s: empty/invalid
+t+15s: alarm=running | 4 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+18s: alarm=running | 5 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+21s: alarm=running | 6 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+24s: alarm=running | 7 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+27s: alarm=running | 8 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+30s: alarm=running | 9 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+33s: alarm=running | 10 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+36s: alarm=running | 11 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+39s: alarm=running | 12 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+42s: alarm=running | 13 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+45s: alarm=running | 14 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+48s: alarm=running | 15 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+51s: alarm=running | 16 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+54s: alarm=running | 17 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+57s: alarm=running | 18 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+60s: alarm=running | 19 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+63s: alarm=running | 20 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+66s: alarm=running | 21 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm.
+t+69s: alarm=ok | CloudWatch alarm fired after 78 s (22 failed refunds). | page=running | Paged in Slack, waiting for "I'm on it"…
+ALARM	True	Threshold Crossed: 1 out of the last 1 datapoints [17.0 (11/12/26 07:13:00)] was greater than or equal to the threshold (3.0) (minimum 1 datapoint for OK -> ALARM transition).
+{"drill":null} drill/stop HTTP 200
+=== Fri Dec 11 07:14:19 UTC 2026 muted drill (alarmMuted true) ===
+reset-demo HTTP 200
+drill/start muted HTTP 200
+during drill: OK	False
+t+3s: done=False alarm=running | 1 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+6s: done=False alarm=running | 2 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+9s: done=False alarm=running | 3 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+12s: done=False alarm=running | 4 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+15s: done=False alarm=running | 5 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+18s: done=False alarm=running | 6 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+21s: done=False alarm=running | 7 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+24s: done=False alarm=running | 8 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+27s: done=False alarm=running | 9 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+30s: done=False alarm=running | 10 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+33s: done=False alarm=running | 11 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+36s: done=False alarm=running | 12 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+39s: done=False alarm=running | 13 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+42s: done=False alarm=running | 14 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+45s: done=False alarm=running | 15 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+48s: done=False alarm=running | 16 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+51s: done=False alarm=running | 17 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+54s: done=False alarm=running | 18 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+57s: done=False alarm=running | 19 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+60s: done=False alarm=running | 20 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+63s: done=False alarm=running | 21 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+66s: done=False alarm=running | 22 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+69s: done=False alarm=running | 23 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+72s: done=False alarm=running | 24 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+75s: done=False alarm=running | 25 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+78s: done=False alarm=running | 26 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+81s: done=False alarm=running | 27 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+84s: done=False alarm=running | 28 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+87s: done=False alarm=running | 29 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+90s: done=False alarm=running | 30 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+93s: done=False alarm=running | 31 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+96s: done=False alarm=running | 32 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+99s: done=False alarm=running | 33 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+102s: done=False alarm=running | 34 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+105s: done=False alarm=running | 35 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+108s: done=False alarm=running | 36 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+111s: done=False alarm=running | 37 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+114s: done=False alarm=running | 38 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+117s: done=False alarm=running | 39 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+120s: empty
+t+123s: done=False alarm=running | 40 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+126s: done=False alarm=running | 41 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+129s: done=False alarm=running | 42 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+132s: empty
+t+135s: done=False alarm=running | 43 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+138s: done=False alarm=running | 44 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+141s: done=False alarm=running | 45 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+144s: done=False alarm=running | 46 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+147s: empty
+t+150s: empty
+t+153s: done=False alarm=running | 47 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+156s: done=False alarm=running | 48 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+159s: done=False alarm=running | 49 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+162s: done=False alarm=running | 50 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+165s: done=False alarm=running | 51 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+168s: done=False alarm=running | 52 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+171s: done=False alarm=running | 53 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+174s: done=False alarm=running | 54 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+177s: done=False alarm=running | 55 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+180s: done=False alarm=running | 56 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+183s: done=False alarm=running | 57 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+186s: done=False alarm=running | 58 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+189s: done=False alarm=running | 59 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+192s: done=False alarm=running | 60 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+195s: done=False alarm=running | 61 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+198s: done=False alarm=running | 62 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+201s: done=False alarm=running | 63 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+204s: done=False alarm=running | 64 refunds failed so far… | page=not_reached | Waiting for the alarm.
+t+207s: done=True alarm=broken | The CloudWatch alarm went off after 67 s, but its actions are muted: 65 refunds failed and nobody was told. | page=not_reached | Nobody was told, so this step never started. Waiting for the alarm.
+REPORT {"verdict": "HOLD", "firstBreak": "alarm", "fixUnseen": false, "summary": "The chain breaks at \"Alarm fires\"."}
+after drill: ALARM	True
+{"drill":null} drill/stop HTTP 200
+$ logs since 10m: errors
+[nodejs] Starting server
+ALARM	True
+=== Fri Dec 11 08:22:17 UTC 2026 free-tier services on preview (e381c44) ===
+<account-id>
+e381c44 Add SNS paging, Step Functions drill workflow, verdict alerts and saved drill reports
+found 0 vulnerabilities
+      Tests  65 passed (65)
+$ aws sns create-topic --name fire-drill-oncall --region us-east-2
+arn:aws:sns:us-east-2:<account-id>:fire-drill-oncall
+$ aws sns create-topic --name fire-drill-alerts --region us-east-2
+arn:aws:sns:us-east-2:<account-id>:fire-drill-alerts
+$ aws iam create-role --role-name fire-drill-stepfunctions (trust states.amazonaws.com, SourceAccount <account-id>)
+arn:aws:iam::<account-id>:role/fire-drill-stepfunctions
+$ aws iam put-role-policy --role-name fire-drill-stepfunctions --policy-name page-oncall (sns:Publish on fire-drill-oncall)
+ok
+$ aws stepfunctions create-state-machine --name fire-drill --type STANDARD --definition (drill.asl.json with on-call topic) --role-arn fire-drill-stepfunctions
+
+aws: [ERROR]: An error occurred (InvalidArn) when calling the CreateStateMachine operation: Invalid Role Arn: 'arn:aws:iam::<account-id>ole/fire-drill-stepfunctions'
+$ aws cloudwatch put-dashboard --dashboard-name release-fire-drill --dashboard-body file://infra/cloudwatch/dashboard.json
+ok
+$ aws stepfunctions create-state-machine --name fire-drill --type STANDARD (retry, role ARN fixed)
+arn:aws:states:us-east-2:<account-id>:stateMachine:fire-drill
+$ aws accessanalyzer validate-policy perms.json
+$ aws cloudwatch put-metric-alarm --cli-input-json file://infra/cloudwatch/alarm.json (AlarmActions = fire-drill-oncall)
+ok
+OK	True	arn:aws:sns:us-east-2:<account-id>:fire-drill-oncall
+$ aws iam put-role-policy --role-name release-fire-drill-preview-amplify --policy-name baseline --policy-document file://infra/cloudwatch/perms.json
+ok
+M  infra/cloudwatch/alarm.json
+M  infra/cloudwatch/perms.json
+A  infra/stepfunctions/role-perms.json
+A  infra/stepfunctions/role-trust.json
+$ git push origin gen3-backend
+   e381c44..4029657  gen3-backend -> gen3-backend
+$ aws amplifygen3 var set SNS_ONCALL_TOPIC_ARN arn:aws:sns:us-east-2:<account-id>:fire-drill-oncall -e preview
+✓ Set SNS_ONCALL_TOPIC_ARN in preview environment
+$ aws amplifygen3 var set SNS_ALERTS_TOPIC_ARN arn:aws:sns:us-east-2:<account-id>:fire-drill-alerts -e preview
+✓ Set SNS_ALERTS_TOPIC_ARN in preview environment
+$ aws amplifygen3 var set DRILL_STATE_MACHINE_ARN arn:aws:states:us-east-2:<account-id>:stateMachine:fire-drill -e preview
+✓ Set DRILL_STATE_MACHINE_ARN in preview environment
+$ aws amplifygen3 var set CW_DASHBOARD_NAME release-fire-drill -e preview
+✓ Set CW_DASHBOARD_NAME in preview environment
+build ok
+$ aws amplifygen3 deploy (preview)
+Deploying to App "release-fire-drill"
+✓ Files uploaded in 0.9s
+
+DeploymentID eicjm3klbo created in Environment preview!
+  Visit:    https://preview-k433--release-fire-drill.amplify.app
+  Monitor:  https://us-east-2.console.aws.amazon.com/amplifygen3/apps/release-fire-drill/deployments/preview/eicjm3klbo
+  ✓ Migrations applied in 9.0s (1 applied, 2 skipped)
+  ✓ Built in 7.8s
+  ✓ Deployed in 8.6s
+  ✓ Deployment succeeded! (27s)
+✓ Backend READY on branch source-upload: 1 migration applied (20261211090000_add_drill_reports), 2 already applied; /health answers 200
+✓ https://preview-k433--release-fire-drill.amplify.app answers 200 after 1s
+The change reaches all visitors in about 5 to 10 seconds.
+eicjm3klbo (ACTIVE)  preview      SUCCEEDED  2026-12-11 00:23 PST  https://eicjm3klbo--release-fire-drill.amplify.app
+iygnbxn01n           preview      SUCCEEDED  2026-12-11 00:23 PST  https://iygnbxn01n--release-fire-drill.amplify.app
+lh69y3149y           preview      SUCCEEDED  2026-12-11 00:21 PST  https://lh69y3149y--release-fire-drill.amplify.app
+$ startup log
+{"timestamp":"2026-12-11T08:25:20.024Z","level":"INFO","message":"{\"msg\":\"listening\",\"url\":\"http://localhost:3000\",\"backend\":true,\"ai\":\"bedrock:us.amazon.nova-micro-v1:0\",\"alarm\":\"fire-drill-refund-errors\",\"sns\":true,\"stepFunctions\":true,\"alerts\":true}","region":"us-east-2"}
+$ aws sns subscribe --topic-arn fire-drill-oncall --protocol https --notification-endpoint https://preview-k433--release-fire-drill.amplify.app/api/sns --return-subscription-arn
+arn:aws:sns:us-east-2:<account-id>:fire-drill-oncall:<id>
+$ aws sns list-subscriptions-by-topic fire-drill-oncall
+https	https://preview-k433--release-fire-drill.amplify.app/api/sns	arn:aws:sns:us-east-2:<account-id>:fire-drill-oncall:<id>
+false	false
+=== Fri Dec 11 08:25:59 UTC 2026 normal drill (SNS + Step Functions) ===
+reset-demo HTTP 200
+drill/start HTTP 200
+t+3s: alarm=running | 1 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+6s: alarm=running | 2 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+9s: alarm=running | 3 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+12s: alarm=running | 4 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+15s: alarm=running | 5 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+18s: alarm=running | 6 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+21s: empty
+t+24s: empty
+t+27s: alarm=running | 7 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+30s: empty
+t+33s: alarm=running | 8 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+36s: alarm=running | 9 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+39s: alarm=running | 10 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+42s: empty
+t+45s: alarm=running | 11 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+48s: alarm=running | 12 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+51s: alarm=running | 13 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+54s: alarm=running | 14 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+57s: alarm=running | 15 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+60s: alarm=running | 16 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+63s: alarm=running | 17 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+66s: alarm=running | 18 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+69s: alarm=running | 19 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+72s: alarm=running | 20 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+75s: empty
+t+78s: empty
+t+81s: alarm=running | 21 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+84s: alarm=running | 22 failed refunds sent to CloudWatch; waiting for the alarm (it checks once a minute)… | page=running | Waiting for the alarm. | {'alarmVia': None, 'workflowUrl': None}
+t+87s: empty
+t+90s: alarm=ok | CloudWatch alarm fired after 99 s (23 failed refunds) and notified on-call through SNS. | page=running | Paged in Slack by the Step Functions drill workflow, waiting for "I'm on it"… | {'alarmVia': 'sns', 'workflowUrl': 'https://us-east-2.console.aws.amazon.com/states/home?region=us-east-2#/v2/executions/details/arn:aws:states:us-east-2:<account-id>:execution:fire-drill:drill-mxiq1kbo'}
+RUNNING	2026-12-11T00:27:40.783000-08:00
+=== Fri Dec 11 18:43:34 UTC 2026 user 'tapped' (sent 18:43 UTC; workflow timeout was ~08:32 UTC) ===
+aws: [ERROR]: Your session has expired. Please reauthenticate using 'aws login'.
+$ describe-execution drill-mxiq1kbo
+
+aws: [ERROR]: Your session has expired. Please reauthenticate using 'aws login'.
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/drill
+{'id': 'drill-mxiq1kbo', 'finishedAt': '2026-12-11T08:32:41.555Z', 'alarmVia': 'sns', 'pageVia': 'step-functions', 'reportUrl': '/api/reports/drill-mxiq1kbo'} done True report {'verdict': 'HOLD', 'firstBreak': 'runbook', 'timeToAlarm': 99, 'fixUnseen': False, 'summary': 'The chain breaks at "Runbook covers it".'}
+ok alarm | CloudWatch alarm fired after 99 s (23 failed refunds) and notified on-call through SNS.
+ok page | <slack-user> answered the Slack page after 37036 s.
+ok owner | CODEOWNERS names an owner for the refunds code.
+broken runbook | runbooks/checkout.md never mentions refunds.
+ok rollback | 1 migration, each with a way back.
+waiting fix | Fix agent runs after the drill (coming next).
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports
+{"reports":[{"id":"drill-mxiq1kbo","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T08:32:41.555+00:00","verdict":"HOLD"}]}
+HTTP 200
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports/drill-mxiq1kbo
+HTTP 200 text/html; charset=UTF-8 1873B
+=== Fri Dec 11 18:47:24 UTC 2026 user: go (re-signed in) ===
+<account-id>
+$ describe-execution drill-mxiq1kbo
+FAILED	2026-12-11T00:32:41.005000-08:00	PageNotAnswered	Nobody answered the drill page within 5 minutes.
+$ describe-alarms
+OK	True
+e3db5b0 Ignore a Slack answer that arrives after the drill has ended
+      Tests  65 passed (65)
+build ok
+t5gqs1arlr (ACTIVE)  preview      SUCCEEDED  2026-12-11 10:44 PST  https://t5gqs1arlr--release-fire-drill.amplify.app
+eicjm3klbo           preview      SUCCEEDED  2026-12-11 00:23 PST  https://eicjm3klbo--release-fire-drill.amplify.app
+$ aws amplifygen3 deploy (preview, e3db5b0)
+DeploymentID ftchnkes3a created in Environment preview!
+  ✓ Deployment succeeded! (38s)
+✓ Backend READY on branch source-upload: no new migrations, 3 already applied; /health answers 200 after 1s
+=== Fri Dec 11 18:48:44 UTC 2026 normal drill #2 ===
+reset-demo HTTP 200
+drill/start HTTP 200
+t+48s: CloudWatch alarm fired after 54 s (15 failed refunds) and notified on-call through SNS. | page=running | Paged in Slack by the Step Functions drill workflow, waiting for "I'm on it"… | via=sns/step-functions | 8986:execution:fire-drill:drill-mxjcafc6
+paged at 18:49:41 UTC
+=== Fri Dec 11 18:50:10 UTC 2026 user tapped (18:50:02) ===
+$ describe-execution drill-mxjcafc6
+SUCCEEDED	2026-12-11T10:49:53.919000-08:00
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/drill
+Traceback (most recent call last):
+  File "<string>", line 2, in <module>
+    import json,sys;d=json.load(sys.stdin)
+                      ~~~~~~~~~^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/__init__.py", line 306, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook,
+        array_hook=array_hook, **kw)
+  File "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/__init__.py", line 371, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py", line 358, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.15/3.15.3/Frameworks/Python.framework/Versions/3.15/lib/python3.15/json/decoder.py", line 376, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports
+
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports/drill-mxjcafc6
+HTTP 404 application/json
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/drill (retry)
+{'id': 'drill-mxjcafc6', 'finishedAt': '2026-12-11T18:50:24.570Z', 'alarmVia': 'sns', 'pageVia': 'step-functions', 'reportUrl': '/api/reports/drill-mxjcafc6'} done True report {'verdict': 'HOLD', 'firstBreak': 'runbook', 'timeToAlarm': 54, 'fixUnseen': False, 'summary': 'The chain breaks at "Runbook covers it".'}
+ok alarm | CloudWatch alarm fired after 54 s (16 failed refunds) and notified on-call through SNS.
+ok page | <slack-user> answered the Slack page after 67 s.
+ok owner | CODEOWNERS names an owner for the refunds code.
+broken runbook | runbooks/checkout.md never mentions refunds.
+ok rollback | 1 migration, each with a way back.
+waiting fix | Fix agent runs after the drill (coming next).
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports
+{"reports":[{"id":"drill-mxjcafc6","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T18:50:24.57+00:00","verdict":"HOLD"},{"id":"drill-mxiq1kbo","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T08:32:41.555+00:00","verdict":"HOLD"}]}
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports/drill-mxjcafc6
+HTTP 200 text/html; charset=UTF-8
+=== Fri Dec 11 18:50:35 UTC 2026 muted drill (SNS/Step Functions) ===
+executions before: 2
+reset-demo HTTP 200
+drill/start muted HTTP 200
+during: OK	False
+{'id': 'drill-mxjcct0v', 'alarmVia': None, 'pageVia': None, 'workflowUrl': None, 'reportUrl': '/api/reports/drill-mxjcct0v'}
+report {'verdict': 'HOLD', 'firstBreak': 'alarm', 'fixUnseen': False, 'summary': 'The chain breaks at "Alarm fires".'}
+broken alarm | The CloudWatch alarm went off after 52 s, but its actions are muted: 63 refunds failed and nobody was told.
+not_reached page | Nobody was told, so nobody was paged.
+not_reached owner | Nobody was told, so this step never started. CODEOWNERS names an owner for the refunds code.
+broken runbook | runbooks/checkout.md never mentions refunds.
+not_reached rollback | Nobody was told, so this step never started. 1 migration, each with a way back.
+waiting fix | Fix agent runs after the drill (coming next).
+executions after: 2
+SNS NumberOfMessagesPublished fire-drill-oncall since start (5-min sums):
+after: ALARM	True
+{"drill":null} drill/stop
+=== Fri Dec 11 19:37:20 UTC 2026 user asked: email verdict alerts ===
+$ aws sns subscribe --topic-arn fire-drill-alerts --protocol email --notification-endpoint <user email, redacted>
+pending confirmation
+$ aws sns list-subscriptions-by-topic fire-drill-alerts
+email	PendingConfirmation
+email	arn:aws:sns:us-east-2:<account-id>:fire-drill-alerts:<id>
+=== Fri Dec 11 19:54:49 UTC 2026 scheduled drills (0cc75c5) ===
+<account-id>
+0cc75c5 Fix transition estimate
+found 0 vulnerabilities
+      Tests  66 passed (66)
+$ aws stepfunctions create-state-machine --name fire-drill-scheduled --type STANDARD --definition (scheduled-drill.asl.json, on-call topic) --role-arn fire-drill-stepfunctions
+arn:aws:states:us-east-2:<account-id>:stateMachine:fire-drill-scheduled
+$ aws iam create-role --role-name fire-drill-scheduler (trust scheduler.amazonaws.com, SourceAccount)
+arn:aws:iam::<account-id>:role/fire-drill-scheduler
+$ aws iam put-role-policy --role-name fire-drill-scheduler --policy-name start-scheduled-drill
+ok
+$ aws scheduler create-schedule --cli-input-json (schedule.json, State DISABLED, ARNs filled)
+arn:aws:scheduler:us-east-2:<account-id>:schedule/default/fire-drill-weekly
+DISABLED	cron(0 15 ? * FRI *)	America/Los_Angeles
+$ git push origin gen3-backend
+   0cc75c5..1f95b54  gen3-backend -> gen3-backend
+build ok
+$ aws amplifygen3 deploy (preview, 1f95b54 = 0cc75c5 + infra json)
+DeploymentID kuwj8b7scv created in Environment preview!
+  ✓ Deployment succeeded! (23s)
+✓ Backend READY on branch source-upload: no new migrations, 3 already applied; /health answers 200
+reset-demo HTTP 200
+{"drill":null} drill/stop
+$ aws stepfunctions start-execution --state-machine-arn fire-drill-scheduled --name manual-test-1
+arn:aws:states:us-east-2:<account-id>:execution:fire-drill-scheduled:manual-test-1797019026	2026-12-11T11:57:07.876000-08:00
+=== Fri Dec 11 19:59:16 UTC 2026 single GET /api/drill ~2 min after start ===
+{'id': 'drill-mxjeqc93', 'errors': 13, 'requests': 13, 'alarmVia': 'sns', 'pageVia': 'step-functions', 'finishedAt': None} done False
+ok alarm | CloudWatch alarm fired after 96 s (13 failed refunds) and notified on-call through SNS.
+running page | Paged in Slack by the Step Functions drill workflow, waiting for "I'm on it"…
+=== Fri Dec 11 20:35:32 UTC 2026 scheduled test finished ===
+SUCCEEDED	2026-12-11T11:57:07.876000-08:00	2026-12-11T12:04:14.753000-08:00
+drill-mxjeqc93	SUCCEEDED
+{'id': 'drill-mxjeqc93', 'roomId': 'demo-checkout-4-2', 'finishedAt': '2026-12-11T20:01:11.964+00:00', 'verdict': 'HOLD'}
+{'id': 'drill-mxjcct0v', 'roomId': 'demo-checkout-4-2', 'finishedAt': '2026-12-11T18:54:39.083+00:00', 'verdict': 'HOLD'}
+GET /api/reports/drill-mxjeqc93 HTTP 200
+Scheduled drill · Fault: refunds failing · alarm: CloudWatch · page sent by Step Functions
+ Fire drill drill-mxjeqc93: HOLD 
+ Fire drill report HOLD 
+ Checkout 4.2 (refunds) · drill drill-mxjeqc93 · started 2026-12-11T19:57:08.166Z · finished 2026-12-11T20:01:11.964+00:00 
+Scheduled drill · Fault: refunds failing · alarm: CloudWatch · page sent by Step Functions 
+ The chain breaks at &quot;Runbook covers it&quot;. 
+ ✓ Alarm fires 96 s CloudWatch alarm fired after 96 s (25 failed refunds) and notified on-call through SNS. ✓ On-call answers 234 s <slack-user> answered the Slack page after 234 s. ✓ Owner known CODEOWNERS names an owner for the refunds code. ✗ Runbook covers it runbooks/checkout.md never mentions refunds. ✓ Rollback possible 1 migration, each with a way back. … AI fix passes tests Fix agent runs after the drill (coming next). 
+ This was a drill on a practice copy, not a real incident. 
+ 
+=== Fri Dec 11 21:03:12 UTC 2026 user: enable weekly schedule ===
+<account-id>
+$ aws scheduler update-schedule --cli-input-json (fire-drill-weekly, State ENABLED)
+arn:aws:scheduler:us-east-2:<account-id>:schedule/default/fire-drill-weekly
+ENABLED	cron(0 15 ? * FRI *)	America/Los_Angeles	arn:aws:states:us-east-2:<account-id>:stateMachine:fire-drill-scheduled
+=== Fri Dec 11 21:04:24 UTC 2026 Cognito judge sign-in (f4d13f3) ===
+f4d13f3 Judge sign-in with Amazon Cognito for buttons that change shared state
+found 0 vulnerabilities
+      Tests  68 passed (68)
+=== Fri Dec 11 21:22:05 UTC 2026 user approved: create Cognito judge sign-in on preview ===
+<account-id>
+$ aws cognito-idp create-user-pool --pool-name fire-drill-judges --user-pool-tier LITE --admin-create-user-config AllowAdminCreateUserOnly=true --policies (min 12, lower+number)
+<user-pool-id>
+$ aws cognito-idp create-user-pool-client --client-name fire-drill-web --no-generate-secret (USER_PASSWORD_AUTH, REFRESH), id token 8h
+<app-client-id>
+$ aws cognito-idp admin-create-user --username judge --message-action SUPPRESS
+judge	FORCE_CHANGE_PASSWORD
+$ aws amplifygen3 var set COGNITO_USER_POOL_ID <user-pool-id> -e preview
+✓ Set COGNITO_USER_POOL_ID in preview environment
+$ aws amplifygen3 var set COGNITO_CLIENT_ID <app-client-id> -e preview
+✓ Set COGNITO_CLIENT_ID in preview environment
+build ok
+$ aws amplifygen3 deploy (preview, f4d13f3)
+DeploymentID igkhefyawa created in Environment preview!
+  ✓ Deployment succeeded! (24s)
+✓ Backend READY on branch source-upload: no new migrations, 3 already applied; /health answers 200 after 3s
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/auth-config
+{"required":true,"region":"us-east-2","clientId":"<app-client-id>"}  HTTP 200
+$ POST https://preview-k433--release-fire-drill.amplify.app/api/reset-demo (no token)
+{"error":"Sign in as a judge to use this button.","signIn":true}  HTTP 401
+$ startup log
+judgeSignIn\":true
+=== Fri Dec 11 23:37:08 UTC 2026 check preview a79c077 ===
+a79c077 Show Claude's real briefing and drill fix, labelled, until Bedrock runs them live
+e531ffd Add the How it works tab: story, how to read the room, each feature, architecture, what is stored
+f4d13f3 Judge sign-in with Amazon Cognito for buttons that change shared state
+$ aws cognito-idp admin-get-user judge (status only)
+CONFIRMED	True
+$ aws amplifygen3 deployment list -e preview
+DEPLOYMENT ID        ENVIRONMENT  STATUS     CREATED AT            URL
+t0xh7ubpyg (ACTIVE)  preview      SUCCEEDED  2026-12-11 15:36 PST  https://t0xh7ubpyg--release-fire-drill.amplify.app
+9begacp4tx           preview      SUCCEEDED  2026-12-11 15:34 PST  https://9begacp4tx--release-fire-drill.amplify.app
+igkhefyawa           preview      SUCCEEDED  2026-12-11 13:22 PST  https://igkhefyawa--release-fire-drill.amplify.app
+0e5e2jrmbt           preview      SUCCEEDED  2026-12-11 13:04 PST  https://0e5e2jrmbt--release-fire-drill.amplify.app
+$ aws amplifygen3 deployment get t0xh7ubpyg
+
+aws: [ERROR]: An error occurred (ParamValidation): Unknown options: t0xh7ubpyg
+$ scheduled execution at 23:00 UTC
+<id>	SUCCEEDED	2026-12-11T15:00:27.084000-08:00
+manual-test-1797019026	SUCCEEDED	2026-12-11T11:57:07.876000-08:00
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/room
+HOLD ['Owners in the room: Sam (payments service) has not said "I\'m in".', 'End-to-end tests: Passed, but on an older commit (072d811), not the one being shipped.'] {'checkout': True, 'payments': False, 'database': True}
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/drill
+{"drill":null}
+$ GET https://preview-k433--release-fire-drill.amplify.app/api/reports
+{"reports":[]}
+$ deployment get -d t0xh7ubpyg
+
+aws: [ERROR]: An error occurred (ParamValidation): Unknown options: -d, t0xh7ubpyg
+
+$ GET https://t0xh7ubpyg--release-fire-drill.amplify.app/api/reports
+{"reports":[]} HTTP 200
+$ deployment get -d igkhefyawa
+
+aws: [ERROR]: An error occurred (ParamValidation): Unknown options: -d, igkhefyawa
+
+$ GET https://igkhefyawa--release-fire-drill.amplify.app/api/reports
+{"reports":[{"id":"drill-mxjm95sb","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T23:29:08.042+00:00","verdict":"HOLD"},{"id":"drill-mxjla6of","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T23:06:44.228+00:00","verdict":"HOLD"},{"id":"drill-mxjeqc93","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T20:01:11.964+00:00","verdict":"HOLD"},{"id":"drill-mxjcct0v","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T18:54:39.083+00:00","verdict":"HOLD"},{"id":"drill-mxjcafc6","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T18:50:24.57+00:00","verdict":"HOLD"},{"id":"drill-mxiq1kbo","roomId":"demo-checkout-4-2","finishedAt":"2026-12-11T08:32:41.555+00:00","verdict":"HOLD"}]} HTTP 200
+$ aws amplifygen3 deployment get --deployment-id t0xh7ubpyg
+       --id to pick another.
+       --id (string) ID of the deployment to show. It must be a deployment of
+       --watch (boolean) Keep the view updating until the rollout and the
+       --app (string) App name. If omitted, the name is read from the config
+       --env (string) Environment the deployment belongs to. Defaults to
+       --config (string) Path to the configuration file to read the app name
+       --debug (boolean)
+       --endpoint-url (string)
+aws: [ERROR]: An error occurred (ParamValidation): Unknown options: --deployment-id, t0xh7ubpyg
+$ aws amplifygen3 branch list --env preview
+NAME           GIT BRANCH    CREATED AT
+gen3-backend   gen3-backend  2026-12-10 18:37 PST
+source-upload  -             2026-12-10 18:32 PST
+$ GitHub: shop pull requests
+1 Drill fix: pause switch for refunds and a refunds runbook section drill-fix/refunds https://github.com/altestxyz/fire-drill-demo-shop/pull/1
+  Status:          SUCCEEDED
+  Commit:          a79c077f91c7f93592b5e232ba28273b5be9c796
+  Branch:          gen3-backend
+  Status:   SUCCEEDED
+  AMPLIFY_BACKEND_BRANCH_ARN      = arn:aws:amplifygen3:us-east-2:<account-id>:app/release-fire-drill/environment/preview/branch/gen3-backend
+Result: t0xh7ubpyg = a79c077 on gen3-backend, ACTIVE. #how-it-works loads, no console errors. /api/room HOLD. Fix text confirmed in source only (no drill in this database).
+Problem: git-push deploys use database branch gen3-backend (0 reports); CLI deploys used source-upload (6 reports, still readable at igkhefyawa URL). Nothing changed or redeployed.
+Problem: page says three untested commits is a HOLD reason by itself; rules.ts counts late-changes as one amber (HOLD needs 3 ambers or a red).
