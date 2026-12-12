@@ -65,7 +65,8 @@ export default function App() {
 
   const result = decide(signals);
   const count = tally(signals);
-  const slots = useMemo(() => forecast(signals, signalsAtHour, DEMO_NOW), [signals]);
+  // The forecast assumes every owner says "I'm in" (people can fix that in minutes); everything else is held or re-timed.
+  const slots = useMemo(() => forecast(signals.map((s) => (s.id === 'owners-in' ? { ...s, colour: 'green' as const } : s)), signalsAtHour, DEMO_NOW), [signals]);
   const safe = nextSafeTime(slots);
 
   const chain: ChainLink[] = [
@@ -78,84 +79,49 @@ export default function App() {
   ];
   const drill = report(chain);
 
-  if (tab === 'story') return (
-    <main>
-      <Tabs tab={tab} setTab={setTab} />
-      <Story />
-    </main>
-  );
-
-  return (
-    <main>
-      <Tabs tab={tab} setTab={setTab} />
-      <header className={`verdict v-${result.verdict}`}>
-        <div className="meta">
-          <span className="demo-badge">Demo team · no sign-up</span>{' '}
-          {live.online && <JudgeSignIn />}{' '}
-          <span className="demo-badge">{live.online ? `Live${live.room?.fetchedAt ? ` · GitHub read ${new Date(live.room.fetchedAt).toLocaleTimeString()}` : ''}${live.room?.stale ? ' (stale)' : ''}` : 'Offline demo data'}</span>
-          <h1>Checkout release 4.2 <small>adds refunds</small></h1>
-          <p>{fmt(DEMO_NOW, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} Pacific</p>
-        </div>
-        <div className="big">
-          <div className="word">{VERDICT_TEXT[result.verdict]}</div>
-          <div className="count">{count.green} of {count.total} signals green</div>
+  const shell = (body: React.ReactNode) => (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand"><span className="logo" aria-hidden>◉</span> Release Fire Drill</div>
+        <Tabs tab={tab} setTab={setTab} />
+        <div className="topbar-right">
+          {live.online && <JudgeSignIn />}
+          <span className={`live-dot ${live.online ? 'on' : ''}`}>{live.online ? `Live${live.room?.fetchedAt ? ` · GitHub read ${new Date(live.room.fetchedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}${live.room?.stale ? ' (stale)' : ''}` : 'Offline demo data'}</span>
         </div>
       </header>
+      <main>{body}</main>
+      <footer className="foot">Built on AWS Amplify Gen 3 for the AWS Amplify Your Ideas hackathon · Demo team, no sign-up · Times in the demo team's time zone (Pacific)</footer>
+    </div>
+  );
 
-      <section className="why">
-        <h2>{result.verdict === 'GO' ? 'Why GO' : 'Why not yet'}</h2>
-        <ul>{result.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
-        {result.watch.length > 0 && (<><h3>Watch</h3><ul>{result.watch.map((r) => <li key={r}>{r}</li>)}</ul></>)}
-        {live.briefing && <p className="briefing"><strong>{live.briefingSource === 'rules' ? 'Summary' : 'AI briefing'}:</strong> {live.briefing}</p>}
-        <p className="rule-note">Fixed rules decide the verdict. AI only explains it, and any sentence without a receipt is removed.</p>
-        {live.briefingSource !== 'ai' && <details className="claude-details"><summary>See an AI briefing (Claude)</summary><ClaudeRuns compact /></details>}
-      </section>
+  if (tab === 'story') return shell(<Story />);
 
-      <section className="rollcall">
-        <h2>Owner roll call</h2>
-        <div className="owners">
-          {OWNERS.map((o) => (
-            <button key={o.id} className={signedIn[o.id] ? 'in' : 'waiting'} onClick={() => setSignedIn({ ...signedIn, [o.id]: !signedIn[o.id] })}>
-              <strong>{o.name}</strong><span>{o.area}</span><em>{signedIn[o.id] ? "I'm in" : 'Waiting'}</em>
-            </button>
-          ))}
+  const groupTally = (g: SignalGroup) => tally(signals.filter((x) => x.group === g));
+
+  return shell(
+    <>
+      <section className={`hero v-${result.verdict}`}>
+        <div className="hero-main">
+          <p className="eyebrow">Release readiness · {fmt(DEMO_NOW, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} Pacific</p>
+          <h1>Checkout 4.2 <span>adds refunds</span></h1>
+          <p className="tagline">Should this release ship? Release Fire Drill reads the real evidence, then rehearses the 2 a.m. incident before it happens.</p>
+          <h2 className="hero-q">{result.verdict === 'GO' ? 'Why it can go' : 'Why not yet'}</h2>
+          <ul className="reasons">{result.reasons.slice(0, 3).map((r) => <li key={r}>{r}</li>)}</ul>
+          {result.reasons.length > 3 && <p className="more">and {result.reasons.length - 3} more below</p>}
+          {result.watch.length > 0 && <ul className="reasons watch">{result.watch.map((r) => <li key={r}>Watch: {r}</li>)}</ul>}
         </div>
-        <div className="actions">
-          <button onClick={() => setTestsRerun(true)} disabled={testsRerun}>{testsRerun ? 'Tests rerun on this commit' : 'Rerun end-to-end tests on this commit'}</button>
-          <button onClick={() => setRunbookFixed(!runbookFixed)}>{runbookFixed ? 'Undo runbook fix' : 'Add refunds to the runbook'}</button>
-          {live.online && <button onClick={() => { void authFetch('/api/slack/post', { method: 'POST' }); }}>Post to Slack</button>}
-          {live.online && <button onClick={() => { void live.resetDemo(); setTestsRerun(false); setRunbookFixed(false); setAlarmMuted(false); }}>Reset demo</button>}
-          <button onClick={() => setAlarmMuted(!alarmMuted)}>{alarmMuted ? 'Unmute the refunds alarm' : 'Mute the refunds alarm'}</button>
-        </div>
-      </section>
-
-      {GROUPS.map((g) => (
-        <section key={g.id} className="group">
-          <h2>{g.title}</h2>
-          <div className="cards">
-            {signals.filter((s) => s.group === g.id).map((s) => (
-              <article key={s.id} className={`card c-${s.colour}`}>
-                <header><span className="dot" />{s.title}{s.stopTheLine && <span className="stl" title="A red here stops the release">stop-the-line</span>}</header>
-                <p>{s.detail}</p>
-                <footer>
-                  {s.receipts.map((r) => r.url ? <a key={r.label} href={r.url} target="_blank" rel="noreferrer">{r.label}</a> : <span key={r.label}>{r.label}</span>)}
-                  {s.source === 'simulated' && <span className="sim">simulated</span>}
-                </footer>
-              </article>
-            ))}
+        <div className="hero-side">
+          <div className="word">{VERDICT_TEXT[result.verdict]}</div>
+          <div className="tally-bar" aria-label={`${count.green} green, ${count.amber} amber, ${count.red} red, ${count.grey} unknown`}>
+            {(['green', 'amber', 'red', 'grey'] as const).map((c) => count[c] > 0 && <span key={c} className={`seg s-${c}`} style={{ flexGrow: count[c] }} />)}
           </div>
-        </section>
-      ))}
-
-      <section className="window">
-        <h2>Next safe time</h2>
-        {safe ? <p className="safe">{fmt(safe.start, { weekday: 'long', hour: 'numeric', minute: '2-digit' })} Pacific{' '}
-          <button onClick={() => setBooked(safe)}>{booked ? 'Booked' : 'Book this slot'}</button></p> : <p>No safe hour in the next 7 days.</p>}
-        <Heatmap slots={slots} />
+          <div className="tally-text">{count.green} green · {count.amber} amber · {count.red} red{count.grey ? ` · ${count.grey} unknown` : ''}</div>
+          <p className="rule-line">Fixed rules decide. AI only explains.</p>
+        </div>
       </section>
 
       {live.online ? <LiveDrill aws={live.room?.aws} /> : (
-      <section className="drill">
+      <section className="drill panel">
         <h2>2 a.m. fire drill: refunds endpoint starts failing</h2>
         <ol className="chain">
           {drill && chain.map((l) => {
@@ -164,12 +130,82 @@ export default function App() {
           })}
         </ol>
         <p className={`drill-verdict v-${drill.verdict}`}><strong>{drill.verdict}</strong> {drill.summary}</p>
-        <p className="rule-note">Recorded drill. Live drills break a practice copy of the shop and open a real pull request.</p>
+        <p className="rule-note">Recorded drill. Live drills break a practice copy of the shop and page on-call in Slack.</p>
       </section>
       )}
 
-      <footer className="foot">Built with AWS Amplify for the AWS Amplify Your Ideas competition. Times shown in the demo team's time zone.</footer>
-    </main>
+      <div className="two-up">
+        <section className="panel">
+          <h2>Briefing</h2>
+          {live.briefing && live.briefingSource === 'ai'
+            ? <p className="briefing">{live.briefing}</p>
+            : <ClaudeRuns compact />}
+          <p className="rule-note">Every sentence must cite a signal in [brackets], or it is removed before you see it.</p>
+        </section>
+        <section className="panel">
+          <h2>Next safe time</h2>
+          {safe ? <>
+            <p className="safe">{fmt(safe.start, { weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+            <p className="rule-note">The first hour the same rules say GO with nothing on the clock against it, assuming every owner says "I'm in".</p>
+            <button className="btn" onClick={() => setBooked(safe)}>{booked ? 'Booked ✓' : 'Book this slot'}</button>
+          </> : <p>No safe hour in the next 7 days.</p>}
+        </section>
+      </div>
+
+
+      <section className="panel">
+        <h2>Owner roll call</h2>
+        <p className="rule-note">Each owner of a changed area says "I'm in", here or with the button in Slack. Shared with everyone viewing the room.</p>
+        <div className="owners">
+          {OWNERS.map((o) => (
+            <button key={o.id} className={signedIn[o.id] ? 'in' : 'waiting'} onClick={() => setSignedIn({ ...signedIn, [o.id]: !signedIn[o.id] })}>
+              <strong>{o.name}</strong><span>{o.area}</span><em>{signedIn[o.id] ? "✓ I'm in" : 'Waiting'}</em>
+            </button>
+          ))}
+        </div>
+        <div className="actions">
+          {live.online && <button className="btn" onClick={() => { void authFetch('/api/slack/post', { method: 'POST' }); }}>Post verdict to Slack</button>}
+          {live.online && <button className="btn ghost" onClick={() => { void live.resetDemo(); setTestsRerun(false); setRunbookFixed(false); setAlarmMuted(false); }}>Reset demo</button>}
+        </div>
+        <details className="whatif">
+          <summary>Try a what-if (only on your screen)</summary>
+          <div className="actions">
+            {(testsRerun || signals.find((x) => x.id === 'e2e')?.colour !== 'green') && <button className="btn ghost" onClick={() => setTestsRerun(!testsRerun)}>{testsRerun ? 'Undo: tests rerun' : 'What if the tests were rerun on this commit?'}</button>}
+            {(runbookFixed || signals.find((x) => x.id === 'runbook')?.colour !== 'green') && <button className="btn ghost" onClick={() => setRunbookFixed(!runbookFixed)}>{runbookFixed ? 'Undo: runbook fixed' : 'What if the runbook covered refunds?'}</button>}
+            <button className="btn ghost" onClick={() => setAlarmMuted(!alarmMuted)}>{alarmMuted ? 'Undo: alarm muted' : 'What if someone muted the refunds alarm?'}</button>
+          </div>
+        </details>
+      </section>
+
+      <h2 className="section-title">The evidence: {count.total} signals in five questions</h2>
+      <p className="legend"><span className="pill c-green">green</span> fine <span className="pill c-amber">amber</span> a risk; three make a HOLD <span className="pill c-red">red</span> HOLD on its own if stop-the-line <span className="pill c-grey">grey</span> can't read it <span className="pill sim">simulated</span> stands in for a tool a demo team doesn't have</p>
+      {GROUPS.map((g) => {
+        const t = groupTally(g.id);
+        return (
+          <section key={g.id} className="group">
+            <h3>{g.title} <span className="group-tally">{t.red ? `${t.red} red · ` : ''}{t.amber ? `${t.amber} amber · ` : ''}{t.green} green</span></h3>
+            <div className="cards">
+              {signals.filter((x) => x.group === g.id).map((x) => (
+                <article key={x.id} className={`card c-${x.colour}`}>
+                  <header><span className="dot" />{x.title}{x.stopTheLine && <span className="stl" title="A red here stops the release on its own">stop-the-line</span>}</header>
+                  <p>{x.detail}</p>
+                  <footer>
+                    {x.receipts.map((r) => r.url ? <a key={r.label} href={r.url} target="_blank" rel="noreferrer">{r.label} ↗</a> : <span key={r.label}>{r.label}</span>)}
+                    {x.source === 'simulated' && <span className="sim">simulated</span>}
+                  </footer>
+                </article>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      <section className="panel">
+        <h2>Seven-day forecast</h2>
+        <p className="rule-note">Each square is an hour, judged by the same rules. Dark green: GO with nothing on the clock. Light green: GO with something to watch. Pink: HOLD.</p>
+        <Heatmap slots={slots} />
+      </section>
+    </>
   );
 }
 

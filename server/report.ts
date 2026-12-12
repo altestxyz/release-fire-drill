@@ -14,7 +14,9 @@ const MARK: Record<string, string> = { ok: '✓', broken: '✗', not_reached: '�
 
 export function reportHtml(row: DrillReportRow): string {
   const r = row.report as Stored;
-  const rows = r.links.map((l) => `<tr class="${esc(l.status)}"><td>${MARK[l.status] ?? ''}</td><td>${esc(l.title)}</td><td>${l.atSeconds !== undefined ? `${l.atSeconds} s` : ''}</td><td>${esc(l.detail)}</td></tr>`).join('');
+  // Older reports named the Slack user; show only the role.
+  const scrub = (t: string) => t.replace(/^\S+ answered the Slack page/, 'On-call answered the Slack page');
+  const rows = r.links.map((l) => `<tr class="${esc(l.status)}"><td>${MARK[l.status] ?? ''}</td><td>${esc(l.title)}</td><td>${l.atSeconds !== undefined ? `${l.atSeconds} s` : ''}</td><td>${esc(scrub(l.detail))}</td></tr>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(drillLabel(row.id, r.drill.scheduled))}: ${esc(row.verdict)}</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#1d1d1f}h1{font-size:1.4rem}
 .v{display:inline-block;padding:.1rem .6rem;border-radius:4px;color:#fff;background:${row.verdict === 'GO' ? '#1a7f37' : '#b42318'}}

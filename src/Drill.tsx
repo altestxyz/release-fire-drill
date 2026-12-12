@@ -28,6 +28,15 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
   }, []);
   useEffect(() => { void loadReports(); }, [loadReports]);
   const [error, setError] = useState<string | null>(null);
+  // With no drill running, show the latest finished one so a first-time visitor sees a result straight away.
+  const [latest, setLatest] = useState<{ label?: string; links: ChainLink[]; report: DrillReport } | null>(null);
+  useEffect(() => {
+    const first = reports[0];
+    if (!first) return;
+    fetch(`/api/reports/${first.id}?format=json`).then((r) => (r.ok ? r.json() : null)).then((r) => {
+      if (r?.report?.links) setLatest({ label: first.label, links: r.report.links, report: r.report.report });
+    }).catch(() => undefined);
+  }, [reports]);
 
   const poll = useCallback(async () => {
     const r = await fetch('/api/drill', { cache: 'no-store' });
@@ -87,12 +96,27 @@ export function LiveDrill({ aws }: { aws?: { dashboardUrl?: string | null; servi
           </p>
         </>
       )}
+      {!view.drill && latest && (
+        <div className="latest">
+          <h3 className="drill-label">Latest: {latest.label} <a href={`/api/reports/${reports[0].id}`} target="_blank" rel="noreferrer">report ↗</a></h3>
+          <ol className="chain">
+            {latest.links.map((l) => (
+              <li key={l.id} className={`link l-${l.status}`}>
+                <strong>{l.title}</strong>
+                <em>{STATUS_TEXT[l.status]}{l.atSeconds !== undefined ? ` · ${l.atSeconds} s` : ''}</em>
+                <span>{l.detail}</span>
+              </li>
+            ))}
+          </ol>
+          {latest.report && <p className={`drill-verdict v-${latest.report.verdict}`}><strong>{latest.report.verdict}</strong> {latest.report.summary}</p>}
+        </div>
+      )}
       {view.done && view.report?.firstBreak && (
         <details className="claude-details"><summary>What the fix agent drafted (Claude)</summary><ClaudeRuns /></details>
       )}
       {reports.length > 0 && (
         <details className="past-drills">
-          <summary>Past drills ({reports.length})</summary>
+          <summary>All past drills ({reports.length}, {reports.filter((r) => r.verdict === 'GO').length} GO)</summary>
           <ul>
             {reports.map((r) => (
               <li key={r.id}><a href={`/api/reports/${r.id}`} target="_blank" rel="noreferrer">{r.label ?? new Date(r.finishedAt).toLocaleString()}</a> · <strong className={`v-${r.verdict}`}>{r.verdict}</strong></li>

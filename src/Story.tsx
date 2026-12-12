@@ -57,7 +57,7 @@ export function Story() {
         <p>In this demo the first drill found the gap a checklist would miss: <strong>the checkout runbook never mentioned refunds</strong>. The alarm fired and
           on-call answered, but they would have opened a runbook that couldn't help them. Claude drafted the fix (a pause switch for refunds and a refunds
           runbook section), the tests passed, and a human merged it. The room picked it up on its own: the runbook, end-to-end and late-changes cards turned green.
-          It still says HOLD, because Sam from payments hasn't said "I'm in" and it's a Friday before a holiday, and it tells you when the next safe slot is.</p>
+          The next drill was the first GO. The room may still say HOLD for people or timing reasons, such as an owner who hasn't said "I'm in" on a Friday before a holiday, and it tells you when the next safe slot is.</p>
       </section>
 
       <section>

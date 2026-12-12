@@ -114,7 +114,7 @@ export function chainFor(d: DrillState, signals: Signal[], aiAvailable: boolean)
           : `${d.errors.length} of ${ALARM_ERRORS} failed refunds needed to fire…${note}` };
 
   const page: ChainLink = d.pageAckAt
-    ? { id: 'page', title: 'On-call answers', status: 'ok', atSeconds: t(d.pageAckAt), detail: `${d.pageAckBy ?? 'On-call'} answered the Slack page after ${t(d.pageAckAt)} s.` }
+    ? { id: 'page', title: 'On-call answers', status: 'ok', atSeconds: t(d.pageAckAt), detail: `On-call answered the Slack page after ${t(d.pageAckAt)} s.` }
     : d.pageError
       ? { id: 'page', title: 'On-call answers', status: 'broken', detail: d.pageError }
       : d.pagedAt

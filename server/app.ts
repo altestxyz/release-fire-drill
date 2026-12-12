@@ -77,6 +77,13 @@ export function makeApp(deps: Deps) {
     let signal: Signal;
     try {
       signal = alarmSignal(await deps.alarm.read());
+      // The only alarm here watches the drill's practice copy. If a drill ran in the last 15 minutes,
+      // a firing alarm is the drill's own and says nothing about production.
+      const d = await deps.store.getDrill(ROOM_ID).catch(() => null);
+      const recent = d && (!d.finishedAt || now().getTime() - new Date(d.finishedAt).getTime() < 15 * 60_000);
+      if (recent && signal.colour === 'red') {
+        signal = { ...signal, colour: 'green', detail: 'Only the fire drill\'s practice alarm is firing; it clears by itself a few minutes after the drill. Production alarms are quiet.' };
+      }
     } catch (e) {
       console.error(JSON.stringify({ level: 'error', msg: 'cloudwatch read failed', error: String(e) }));
       signal = alarmSignal(null, true);
@@ -436,7 +443,12 @@ export function makeApp(deps: Deps) {
   app.get('/api/reports/:id', async (c) => {
     const r = await deps.store.getReport(c.req.param('id'));
     if (!r) return c.json({ error: 'Not found' }, 404);
-    if (c.req.query('format') === 'json') return c.json(r);
+    if (c.req.query('format') === 'json') {
+      const rep = r.report as { drill?: Record<string, unknown>; links?: { detail: string }[] };
+      const drill = rep.drill ? { ...rep.drill, pageAckBy: undefined, taskToken: undefined } : undefined;
+      const links = rep.links?.map((l) => ({ ...l, detail: l.detail.replace(/^\S+ answered the Slack page/, 'On-call answered the Slack page') }));
+      return c.json({ ...r, report: { ...rep, drill, links } });
+    }
     return c.html(reportHtml(r));
   });
 

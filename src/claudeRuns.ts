@@ -4,9 +4,9 @@
 export const CLAUDE_RUNS = {
   model: 'Claude Opus 5.5',
   briefing: {
-    at: '2026-12-11',
+    at: '2026-12-12',
     verdict: 'HOLD',
-    text: 'The end-to-end tests passed on 072d811, not on the commit being shipped, so nothing has tested 4.2 as it stands [e2e]. Three commits landed after that run [late-changes]. Sam from payments has not said "I\'m in", and payments is shipping 7.1 at 4:00 pm today [owners-in] [clashes]. If refunds break this weekend, Priya is in her first on-call week and the checkout runbook never mentions refunds [on-call] [runbook].',
+    text: 'The one hard stop is Sam from payments, who has not said "I\'m in" [owners-in]. Payments is shipping 7.1 at 4:00 pm today and stays under watch until Tuesday, so the two releases would overlap [clashes]. Monday is a holiday and Ravi, who owns the orders database, is off until Tuesday [people-away]. Priya would hold the pager in her first on-call week [on-call].',
     kept: 4,
     dropped: 0,
   },

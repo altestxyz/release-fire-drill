@@ -25,6 +25,8 @@ export interface Signal {
   receipts: Receipt[];
   /** True when the colour can change with the clock (rota, holidays, calendars). */
   timeDependent?: boolean;
+  /** For signals about how long ago something happened: its age in hours when read. */
+  ageHours?: number;
 }
 
 export interface VerdictResult {

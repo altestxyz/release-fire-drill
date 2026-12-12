@@ -130,7 +130,7 @@ export function recentReleaseSignal(lastReleaseAt: string | null, baseRef: strin
   const hours = Math.round((now.getTime() - new Date(lastReleaseAt).getTime()) / 3_600_000);
   const when = hours < 48 ? `${hours} hours ago` : `${Math.round(hours / 24)} days ago`;
   return hours < 48
-    ? { ...s, colour: 'amber', detail: `The previous release (${baseRef}) shipped ${when} and may still be under watch.`, receipts: [{ label: baseRef, url }] }
+    ? { ...s, ageHours: hours, timeDependent: true, colour: 'amber', detail: `The previous release (${baseRef}) shipped ${when} and may still be under watch.`, receipts: [{ label: baseRef, url }] }
     : { ...s, colour: 'green', detail: `The previous release (${baseRef}) shipped ${when}.`, receipts: [{ label: baseRef, url }] };
 }
 

@@ -2,12 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Release Fire Drill</title>
+    <title>Release Fire Drill: should this release ship? Rehearse the 2 a.m. incident first</title>
+    <meta name="description" content="Release Fire Drill is a release-readiness room built on AWS Amplify Gen 3. Fixed rules read 18 real signals (GitHub tests on the exact commit, late changes, runbook coverage, owners, rollback, timing) and decide GO, HOLD or CAN'T TELL. A fire drill then breaks a practice copy of the release, lets a real CloudWatch alarm fire, pages on-call in Slack through SNS and Step Functions, and times every link of the incident chain." />
+    <meta property="og:title" content="Release Fire Drill" />
+    <meta property="og:description" content="Should this release ship? Read the real evidence, then rehearse the 2 a.m. incident before it happens." />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app loads, and readable by tools that don't run JavaScript. -->
+      <main style="max-width:860px;margin:2rem auto;padding:0 1rem;font-family:system-ui,sans-serif;line-height:1.5">
+        <h1>Release Fire Drill</h1>
+        <p><strong>Should this release ship?</strong> Release Fire Drill answers with evidence, then rehearses the 2 a.m. incident before it happens.</p>
+        <h2>What it does</h2>
+        <ul>
+          <li><strong>Readiness room:</strong> fixed rules read 18 signals and decide GO, HOLD or CAN'T TELL. Every reason links to its evidence: end-to-end tests on the exact commit, late commits, runbook coverage, CODEOWNERS, owners saying "I'm in", rollback, security alerts, change size, outside services and timing.</li>
+          <li><strong>Fire drill:</strong> breaks a practice copy of the release on purpose. Failed refunds go to CloudWatch as a metric, a real CloudWatch alarm fires, SNS starts a Step Functions workflow that pages on-call in Slack and waits for "I'm on it", then the owner, runbook and rollback are checked and every link is timed.</li>
+          <li><strong>Weekly drills</strong> with EventBridge Scheduler, <strong>verdict alerts</strong> by SNS e-mail, a <strong>CloudWatch dashboard</strong>, saved <strong>drill reports</strong>, and <strong>judge sign-in</strong> with Amazon Cognito.</li>
+          <li><strong>AI explains, never decides:</strong> every AI sentence must cite a signal or it is removed.</li>
+        </ul>
+        <h2>The demo story</h2>
+        <p>Checkout 4.2 adds refunds. Six drills in a row ended in HOLD: the alarm fired and on-call answered, but the checkout runbook never mentioned refunds. Claude drafted the fix, a person merged it, and the next drill was the first GO.</p>
+        <p>Built on AWS Amplify Gen 3 (Node API and Postgres) with CloudWatch, SNS, Step Functions, EventBridge Scheduler and Cognito, all within the AWS free tier.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

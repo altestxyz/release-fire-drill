@@ -6,9 +6,9 @@ export function ClaudeRuns({ compact = false }: { compact?: boolean }) {
     <div className="claude-runs">
       <p className="rule-note"><strong>AI runs by {R.model}</strong> (made during development; Amazon Bedrock will run these live once its quota is approved).</p>
       <div className="claude-run">
-        <h3>Briefing</h3>
+        {!compact && <h3>Briefing</h3>}
         <p>{R.briefing.text}</p>
-        <p className="rule-note">Written before the fix was merged, from the room's real signals at the time, with the app's own prompt. The citation check kept {R.briefing.kept} of {R.briefing.kept + R.briefing.dropped} sentences.</p>
+        <p className="rule-note">Written from the room's real signals after the runbook fix was merged, with the app's own prompt. The citation check kept {R.briefing.kept} of {R.briefing.kept + R.briefing.dropped} sentences.</p>
       </div>
       {!compact && (
         <div className="claude-run">

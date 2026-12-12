@@ -111,6 +111,11 @@ export function signalsAtHour(at: Date, base: Signal[]): Signal[] {
         const risky = isRiskyHour(lt);
         return risky ? { ...s, colour: 'amber', detail: `Risky time: ${risky}.` } : { ...s, colour: 'green', detail: 'Within working hours.' };
       }
+      case 'recent-release': {
+        if (s.ageHours === undefined) return s;
+        const age = s.ageHours + (at.getTime() - DEMO_NOW.getTime()) / 3_600_000;
+        return age < 48 ? s : { ...s, colour: 'green', detail: 'The previous release has been out for more than two days.' };
+      }
       default:
         return s;
     }
