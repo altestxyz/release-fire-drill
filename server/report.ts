@@ -18,10 +18,10 @@ export function reportHtml(row: DrillReportRow): string {
   const scrub = (t: string) => t.replace(/^\S+ answered the Slack page/, 'On-call answered the Slack page');
   const rows = r.links.map((l) => `<tr class="${esc(l.status)}"><td>${MARK[l.status] ?? ''}</td><td>${esc(l.title)}</td><td>${l.atSeconds !== undefined ? `${l.atSeconds} s` : ''}</td><td>${esc(scrub(l.detail))}</td></tr>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(drillLabel(row.id, r.drill.scheduled))}: ${esc(row.verdict)}</title>
-<style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem;color:#1d1d1f}h1{font-size:1.4rem}
-.v{display:inline-block;padding:.1rem .6rem;border-radius:4px;color:#fff;background:${row.verdict === 'GO' ? '#1a7f37' : '#b42318'}}
-table{border-collapse:collapse;width:100%;margin-top:1rem}td{border-top:1px solid #ddd;padding:.4rem;vertical-align:top}
-tr.broken td,tr.not_reached td{color:#b42318}.meta{color:#555}</style></head><body>
+<style>:root{color-scheme:dark}body{font:15px/1.55 Inter,system-ui,sans-serif;max-width:780px;margin:2rem auto;padding:0 1rem;color:#e8ecf3;background:#0b0f16}h1{font-size:1.4rem}
+.v{display:inline-block;padding:.1rem .6rem;border-radius:6px;font-size:1rem;vertical-align:middle;border:1px solid;${row.verdict === 'GO' ? 'color:#5fd39a;background:#10261d;border-color:rgba(95,211,154,.4)' : 'color:#ff8f85;background:#2e1719;border-color:rgba(255,143,133,.4)'}}
+table{border-collapse:collapse;width:100%;margin-top:1rem;background:#121822;border:1px solid #242c3b;border-radius:10px;overflow:hidden}td{border-top:1px solid #242c3b;padding:.5rem .6rem;vertical-align:top;color:#b6c0d0}
+tr.ok td:first-child{color:#5fd39a}tr.broken td,tr.not_reached td{color:#ff8f85}.meta{color:#8e9ab0}a{color:#8ab4ff}</style></head><body>
 <h1>${esc(drillLabel(row.id, r.drill.scheduled))} <span class="v">${esc(row.verdict)}</span></h1>
 <p class="meta">Checkout 4.2 (refunds) · drill ${esc(row.id)} · started ${esc(r.drill.startedAt)} · finished ${esc(row.finishedAt)}<br>
 ${r.drill.scheduled ? 'Scheduled drill · ' : ''}Fault: refunds failing${r.drill.alarmMuted ? ', with the refunds alarm muted' : ''} · alarm: ${esc(r.drill.alarmSource === 'cloudwatch' ? 'CloudWatch' : 'built-in rule')}${r.drill.pageVia ? ` · page sent ${r.drill.pageVia === 'step-functions' ? 'by Step Functions' : 'directly'}` : ''}</p>
