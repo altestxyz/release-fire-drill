@@ -1,4 +1,4 @@
-import { CLAUDE_RUNS as R } from './claudeRuns';
+import { CLAUDE_RUNS as R } from './claudeRunsData';
 
 /** Shows the Claude-made briefing and fix, clearly labelled, until Bedrock runs them live. */
 export function ClaudeRuns({ compact = false }: { compact?: boolean }) {
